@@ -10,10 +10,13 @@
 ```bash
 make generate     # project.yml から RoomPaint.xcodeproj を作る
 make test-core    # PaintCore のテスト（Mac）
+make test-app     # アプリのテスト（このリポ専用の Simulator「RoomPaint Smoke」）
 make build        # 実機向けビルド（端末は不要）
-make sim-smoke    # Simulator で起動して 10 秒生きているか（実機に渡す前に毎回）
+make sim-smoke    # 専用の Simulator で起動して 10 秒生きているか（実機に渡す前に毎回）
 make device-install                  # ペアリング済みの iPhone に入れる
-make device-log ARGS="planeOnly"     # ロック解除を待って起動し、build/device.log にログを残す（裏で走らせる）
+make device-log                      # ロック解除を待って起動し、build/device.log にログを残す（裏で走らせる）
+make device-log ARGS="autoFire"      # 置きっぱなしの自動連射で 3 周（Debug のみ）
+make judge-log FLAGS=--stationary    # ログを設計 §7 の物差しで判定（手で遊んだ回は FLAGS なし。LOG= で別のファイル）
 ```
 
 ## 実機で分かったこと（試作 2026-12-06）

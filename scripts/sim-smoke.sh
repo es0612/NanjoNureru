@@ -3,13 +3,7 @@
 set -u
 BUNDLE=com.asapapalab.RoomPaint
 DD=${DERIVED_DATA:-build/sim}
-SIM=$(xcrun simctl list devices available -j | python3 -I -c '
-import json,sys
-d=json.load(sys.stdin)["devices"]
-c=[x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")]
-b=[x for x in c if x["state"]=="Booted"]
-print((b or c)[0]["udid"])')
-xcrun simctl boot "$SIM" 2>/dev/null
+SIM=$(./scripts/sim-id.sh)
 xcodebuild -project RoomPaint.xcodeproj -scheme RoomPaint -destination "id=$SIM" -derivedDataPath "$DD" build -quiet || { echo "SMOKE FAIL: build"; exit 1; }
 xcrun simctl install "$SIM" "$DD/Build/Products/Debug-iphonesimulator/RoomPaint.app" || { echo "SMOKE FAIL: install"; exit 1; }
 for ARGS in "" "forceGame"; do
