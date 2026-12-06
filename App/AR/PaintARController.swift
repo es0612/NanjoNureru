@@ -1,4 +1,5 @@
 import ARKit
+import AVFoundation
 import Combine
 import RealityKit
 import UIKit
@@ -22,9 +23,11 @@ final class PaintARController: NSObject, ARSessionDelegate {
     #if DEBUG
     private var frameCount = 0
     private var fpsWindow = 0.0
-    /// 計測用: 起動の合図 autoFire で、自動でスタートして撃ち続け、終了の 5 秒後にアプリを閉じる。
+    /// 計測用: 起動の合図 autoFire で、自動でスタートして撃ち続ける。
+    /// 終了の 5 秒後に「もう一回」を押し、3 周したらアプリを閉じる。
     private let autoFire = ProcessInfo.processInfo.arguments.contains("autoFire")
     private var finishedFor = 0.0
+    private var autoLap = 1
     private var shots = 0
     private var misses = 0
     #endif
@@ -34,6 +37,10 @@ final class PaintARController: NSObject, ARSessionDelegate {
     }
 
     func makeView() -> ARView {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .denied, .restricted: model.cameraDenied = true
+        default: break
+        }
         let view = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
         arView = view
         view.session.delegate = self
@@ -59,6 +66,14 @@ final class PaintARController: NSObject, ARSessionDelegate {
         config.planeDetection = [.horizontal, .vertical]
         view.session.run(config)
         return view
+    }
+
+    /// タイトルへ戻るとき、AR を止める。
+    func stop() {
+        updateSub?.cancel()
+        updateSub = nil
+        arView?.session.pause()
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     /// もう一回の前に、置いたしぶきを消す。次のラウンドは色を変える。
@@ -171,6 +186,12 @@ final class PaintARController: NSObject, ARSessionDelegate {
 
     // MARK: - ARSessionDelegate
 
+    func session(_ session: ARSession, didFailWithError error: Error) {
+        if (error as? ARError)?.code == .cameraUnauthorized {
+            model.cameraDenied = true
+        }
+    }
+
     func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
         for case let plane as ARPlaneAnchor in anchors { planeIDs.insert(plane.identifier) }
         model.surfacesChanged(planeCount: planeIDs.count)
@@ -199,7 +220,13 @@ final class PaintARController: NSObject, ARSessionDelegate {
         case .playing: model.isFiring = true
         case .finished:
             finishedFor += dt
-            if finishedFor > 5 { exit(0) }
+            guard finishedFor > 5 else { return }
+            print("[RP] lap=\(autoLap) done")
+            if autoLap >= 3 { exit(0) }
+            autoLap += 1
+            finishedFor = 0
+            clearSplats()
+            model.restart()
         default: break
         }
         #endif

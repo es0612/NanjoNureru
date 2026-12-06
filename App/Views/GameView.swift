@@ -1,80 +1,59 @@
+import AVFoundation
+import PaintCore
 import RealityKit
 import SwiftUI
 
-/// ゲーム画面。AR の上に、照準・残り時間・塗った面積・発射ボタンを重ねる。
-/// （タイトル・結果などの画面の流れは Task 6 で足す）
+/// 1 回の「あそぶ」の間の画面。AR の上に、段階ごとの表示を重ねる。
 struct GameView: View {
+    let onTitle: () -> Void
+
     @State private var model: GameModel
     @State private var controller: PaintARController
+    @Environment(\.scenePhase) private var scenePhase
 
-    init() {
-        let model = GameModel()
+    init(store: BestScoreStore, onTitle: @escaping () -> Void) {
+        self.onTitle = onTitle
+        let model = GameModel(store: store)
         _model = State(initialValue: model)
         _controller = State(initialValue: PaintARController(model: model))
     }
 
     var body: some View {
         ZStack {
-            ARContainer(controller: controller)
-                .ignoresSafeArea()
-
-            Image(systemName: "plus.circle")
-                .font(.system(size: 36, weight: .light))
-                .foregroundStyle(model.aimOnSurface ? Color.white : Color.white.opacity(0.35))
-                .shadow(radius: 2)
-
-            VStack {
-                HStack {
-                    Text(String(format: "%.0f", model.round.remaining))
-                        .font(.system(size: 40, weight: .heavy, design: .rounded))
-                    Spacer()
-                    Text(String(format: "%.2f m²", model.area.squareMeters))
-                        .font(.system(size: 28, weight: .heavy, design: .rounded))
-                }
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .shadow(radius: 3)
-                .padding()
-                Spacer()
-                bottom
+            if model.cameraDenied {
+                CameraDeniedView()
+            } else {
+                ARContainer(controller: controller)
+                    .ignoresSafeArea()
+                overlay
             }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            model.setAppActive(phase == .active)
         }
     }
 
     @ViewBuilder
-    private var bottom: some View {
+    private var overlay: some View {
         switch model.round.phase {
-        case .scanning:
-            Text("床や壁をゆっくり映してください")
-                .padding()
-                .background(.black.opacity(0.5), in: Capsule())
-                .foregroundStyle(.white)
-                .padding(.bottom, 40)
-        case .ready:
-            Button("スタート") { model.start() }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .padding(.bottom, 40)
+        case .scanning, .ready:
+            ScanOverlay(ready: model.round.phase == .ready) { model.start() }
         case .playing, .paused:
-            Circle()
-                .fill(model.isFiring ? Color.pink : Color.orange)
-                .frame(width: 96, height: 96)
-                .overlay(Text("長押しで発射").font(.caption.bold()).foregroundStyle(.white))
-                .shadow(radius: 4)
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { _ in if !model.isFiring { model.isFiring = true } }
-                        .onEnded { _ in model.isFiring = false }
-                )
-                .padding(.bottom, 32)
+            HUDView(model: model)
         case .finished:
-            Button("もう一回") {
-                controller.clearSplats()
-                model.restart()
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .padding(.bottom, 40)
+            ResultView(
+                area: model.lastResult?.area ?? model.area.squareMeters,
+                best: model.store.best,
+                isNewBest: model.lastResult?.isNewBest ?? false,
+                onAgain: {
+                    controller.clearSplats()
+                    model.restart()
+                },
+                onTitle: {
+                    controller.stop()
+                    onTitle()
+                }
+            )
         }
     }
 }

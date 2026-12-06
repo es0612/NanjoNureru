@@ -17,6 +17,8 @@ final class GameModel {
     var isFiring = false
     /// 照準の先に平面があるか（AR から毎フレーム）。
     var aimOnSurface = false
+    /// カメラを許可していない（AR セッションが失敗した）。
+    var cameraDenied = false
 
     private var trackingNormal = true
     private var appActive = true

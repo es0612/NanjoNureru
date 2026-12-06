@@ -1,0 +1,42 @@
+import SwiftUI
+
+/// 結果画面。AR は後ろで動いたまま（塗った部屋が見える）。
+struct ResultView: View {
+    let area: Float
+    let best: Float
+    let isNewBest: Bool
+    let onAgain: () -> Void
+    let onTitle: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            VStack(spacing: 8) {
+                if isNewBest {
+                    Text("新記録！")
+                        .font(.title2.bold())
+                        .foregroundStyle(.yellow)
+                }
+                Text(String(format: "%.2f m²", area))
+                    .font(.system(size: 56, weight: .heavy, design: .rounded))
+                Text(String(format: "ベスト %.2f m²", best))
+                    .font(.headline)
+            }
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(24)
+            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 20))
+            Spacer()
+            HStack(spacing: 16) {
+                Button("タイトルへ", action: onTitle)
+                    .buttonStyle(.bordered)
+                    .tint(.white)
+                Button("もう一回", action: onAgain)
+                    .buttonStyle(.borderedProminent)
+            }
+            .controlSize(.large)
+            .font(.title3.bold())
+            .padding(.bottom, 48)
+        }
+    }
+}
