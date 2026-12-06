@@ -34,5 +34,5 @@ device-log:
 
 # 実機のログを設計 §7 の物差しで判定する（置きっぱなしの自動連射なら FLAGS=--stationary）
 judge-log:
-	python3 -I scripts/test_judge_log.py
-	python3 -I scripts/judge_log.py $(FLAGS) $(or $(LOG),build/device.log)
+	python3 -I -B scripts/test_judge_log.py
+	python3 -I -B scripts/judge_log.py $(FLAGS) $(or $(LOG),build/device.log)
