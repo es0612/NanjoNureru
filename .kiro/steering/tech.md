@@ -1,71 +1,23 @@
 # Technology Stack
 
-## Build System
-- **XcodeGen**: Project file generation from `project.yml` configuration
-- **Swift Package Manager**: Local packages for modular architecture
-- **Makefile**: Development workflow automation
+- Swift（言語モードは 5）・SwiftUI・RealityKit（`ARView`）・ARKit（平面検出のみ）
+- 最低 iOS 18.0、iPhone のみ・縦向きのみ。Xcode 26.6 で開発
+- XcodeGen（`project.yml`）。`.xcodeproj` は生成物で git に入れない
+- ロジックはローカル SPM パッケージ `Packages/PaintCore`（AR に依存しない）。Mac の `swift test` で Swift Testing を走らせる
+- 外部ライブラリなし、ネットワーク通信なし。保存は `UserDefaults`（自己ベストと遊んだ回数だけ）
 
-## Core Technologies
-- **Swift 5.9**: Primary programming language
-- **iOS 17.0+**: Minimum deployment target
-- **SwiftUI**: UI framework with @Observable state management
-- **ARKit + RealityKit**: Augmented reality and 3D rendering
-- **SwiftData**: Data persistence layer
-- **Multipeer Connectivity**: Local network multiplayer
-
-## Development Tools
-- **SwiftLint**: Code quality and style enforcement
-- **SwiftFormat**: Automatic code formatting
-- **Swift Testing + XCTest**: Testing frameworks
-
-## Common Commands
-
-### Project Setup
+## コマンド
 ```bash
-# Install development tools
-make install-tools
-
-# Generate Xcode project
-make generate
-
-# Complete setup
-make setup
+make generate     # project.yml から RoomPaint.xcodeproj を作る
+make test-core    # PaintCore のテスト（Mac）
+make build        # 実機向けビルド（端末は不要）
+make sim-smoke    # Simulator で起動して 10 秒生きているか（実機に渡す前に毎回）
+make device-install                  # ペアリング済みの iPhone に入れる
+make device-log ARGS="planeOnly"     # ロック解除を待って起動し、build/device.log にログを残す（裏で走らせる）
 ```
 
-### Development Workflow
-```bash
-# Format code
-make format
-
-# Run quick tests (SPM packages only)
-make test-quick
-
-# Run all tests including UI tests
-make test
-
-# Build project
-make build
-
-# Clean project
-make clean
-
-# Development mode with file watching
-make dev
-```
-
-### Package Management
-```bash
-# Create new SPM package
-make create-package
-
-# Test individual packages
-cd Packages/Domain && swift test
-cd Packages/Application && swift test
-cd Packages/Infrastructure && swift test
-```
-
-## Architecture Constraints
-- Domain layer has zero external dependencies
-- Application layer depends only on Domain
-- Infrastructure implements Domain interfaces
-- TestSupport provides mocks and fixtures for all layers
+## 実機で分かったこと（試作 2026-12-06）
+- しぶきのメッシュとマテリアルは起動時に 1 回作って使い回す
+- LiDAR メッシュ（シーン再構成＋遮蔽＋当たり判定）は約 400 発で 15〜17fps に落ち、強制終了した。平面のみは 592 発で 60fps 前後
+- AR は Simulator で動かない。Simulator では起動と画面までを確かめ、手触りは実機で確かめる
+- ARKit の録画再生（Xcode のスキーム）は、AppleScript で `run` すると Xcode が落ちて使えなかった（`.kiro/specs/room-paint/replay-spike.md`）
