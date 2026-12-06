@@ -5,6 +5,8 @@ struct ResultView: View {
     let area: Float
     let best: Float
     let isNewBest: Bool
+    /// 終わった瞬間のタップで押されないよう、少しの間ボタンを効かなくする。
+    let acceptsInput: Bool
     let onShoot: () -> Void
     let onAgain: () -> Void
     let onTitle: () -> Void
@@ -46,5 +48,6 @@ struct ResultView: View {
             .font(.title3.bold())
             .padding(.bottom, 48)
         }
+        .disabled(!acceptsInput)
     }
 }

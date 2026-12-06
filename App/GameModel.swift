@@ -22,6 +22,12 @@ final class GameModel {
     /// ラウンドが終わった瞬間に 1 回呼ぶ（終了の音）。
     @ObservationIgnored var onFinish: (() -> Void)?
 
+    /// 何周目か。もう一回のたびに増える（前の周に撃った弾を見分けるため）。
+    private(set) var lap = 0
+    /// 終わってからの時間。結果画面のボタンは 1 秒たってから受け付ける。
+    private(set) var timeSinceFinish: TimeInterval = 0
+    var acceptsResultInput: Bool { round.phase == .finished && timeSinceFinish >= 1 }
+
     private var trackingNormal = true
     private var appActive = true
 
@@ -31,6 +37,7 @@ final class GameModel {
 
     func tick(dt: TimeInterval) {
         let wasFinished = round.phase == .finished
+        if wasFinished { timeSinceFinish += dt }
         round.advance(by: dt)
         guard !wasFinished, round.phase == .finished else { return }
         isFiring = false
@@ -39,10 +46,10 @@ final class GameModel {
         onFinish?()
     }
 
-    /// 着弾を数える。プレイ中でなければ数えずに false を返す（しぶきも置かない）。
+    /// 着弾を数える。プレイ中でない、または前の周に撃った弾なら、数えずに false を返す（しぶきも置かない）。
     @discardableResult
-    func registerHit(center: SIMD3<Float>, normal: SIMD3<Float>, size: Float) -> Bool {
-        guard round.acceptsHits else { return false }
+    func registerHit(center: SIMD3<Float>, normal: SIMD3<Float>, size: Float, lap: Int? = nil) -> Bool {
+        guard round.acceptsHits, lap == nil || lap == self.lap else { return false }
         area.paintDisc(center: center, normal: normal, radius: size * 0.4)
         splatCount += 1
         return true
@@ -70,6 +77,8 @@ final class GameModel {
 
     func start() {
         round.start()
+        // 追跡が切れたまま押されたら、すぐ一時停止にする（追跡の変化の知らせは、変わったときにしか来ない）。
+        updatePause()
     }
 
     /// もう一回: スキャンを飛ばして、すぐプレイ中にする。
@@ -77,8 +86,11 @@ final class GameModel {
         area.reset()
         splatCount = 0
         lastResult = nil
+        lap += 1
+        timeSinceFinish = 0
         round.restart()
         round.start()
+        updatePause()
     }
 
     private func updatePause() {

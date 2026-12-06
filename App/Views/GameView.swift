@@ -51,6 +51,7 @@ struct GameView: View {
                 area: model.lastResult?.area ?? model.area.squareMeters,
                 best: model.store.best,
                 isNewBest: model.lastResult?.isNewBest ?? false,
+                acceptsInput: model.acceptsResultInput,
                 onShoot: shoot,
                 onAgain: {
                     controller.clearSplats()

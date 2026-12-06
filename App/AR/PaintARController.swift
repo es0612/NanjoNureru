@@ -160,11 +160,12 @@ final class PaintARController: NSObject, ARSessionDelegate {
         ball.move(to: target, relativeTo: nil, duration: duration, timingFunction: .linear)
 
         let size = Float.random(in: 0.12 ... 0.24)
+        let lap = model.lap
         DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self, weak ball] in
             ball?.removeFromParent()
             guard let self else { return }
             // 着弾した時点でプレイ中のときだけ数え、しぶきを置く（タイムアップ後・一時停止中は捨てる）。
-            guard self.model.registerHit(center: hit.position, normal: normal, size: size) else { return }
+            guard self.model.registerHit(center: hit.position, normal: normal, size: size, lap: lap) else { return }
             self.haptic.impactOccurred(intensity: 0.4)
             self.sounds.play(.splat)
             // 同じ所に重ねすぎない（面積はもう数えてある）。

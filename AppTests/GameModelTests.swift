@@ -89,6 +89,56 @@ struct GameModelTests {
         #expect(ms < 2, "play() avg \(ms) ms")
     }
 
+    @Test func startWhileTrackingLimitedStaysPausedUntilTrackingReturns() {
+        let m = GameModel(store: testStore())
+        m.surfacesChanged(planeCount: 1)
+        m.setTrackingNormal(false)
+        m.start()
+        #expect(m.round.phase == .paused)
+        m.tick(dt: 10)
+        #expect(m.round.remaining == 60)
+        m.setTrackingNormal(true)
+        #expect(m.round.phase == .playing)
+        m.tick(dt: 60)
+        #expect(m.round.phase == .finished)
+    }
+
+    @Test func restartWhileTrackingLimitedStaysPaused() {
+        let m = playingModel()
+        m.tick(dt: 60)
+        m.setTrackingNormal(false)
+        m.restart()
+        #expect(m.round.phase == .paused)
+        m.setTrackingNormal(true)
+        m.tick(dt: 60)
+        #expect(m.round.phase == .finished)
+    }
+
+    /// タイムアップの瞬間のタップで結果画面のボタンが押されないよう、終わってから 1 秒は受け付けない。
+    @Test func resultInputOpensOneSecondAfterFinish() {
+        let m = playingModel()
+        m.tick(dt: 60)
+        #expect(!m.acceptsResultInput)
+        m.tick(dt: 0.5)
+        #expect(!m.acceptsResultInput)
+        m.tick(dt: 0.6)
+        #expect(m.acceptsResultInput)
+        m.restart()
+        m.tick(dt: 60)
+        #expect(!m.acceptsResultInput)
+    }
+
+    /// 前の周に撃って、もう一回の後に着いた弾は数えない。
+    @Test func hitsFromThePreviousLapAreIgnored() {
+        let m = playingModel()
+        let oldLap = m.lap
+        m.tick(dt: 60)
+        m.restart()
+        #expect(!m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2, lap: oldLap))
+        #expect(m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2, lap: m.lap))
+        #expect(m.splatCount == 1)
+    }
+
     @Test func finishRecordsResultOnce() {
         let m = playingModel()
         #expect(m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2))
