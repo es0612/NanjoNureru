@@ -5,6 +5,7 @@ struct ResultView: View {
     let area: Float
     let best: Float
     let isNewBest: Bool
+    let onShoot: () -> Void
     let onAgain: () -> Void
     let onTitle: () -> Void
 
@@ -27,6 +28,13 @@ struct ResultView: View {
             .padding(24)
             .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 20))
             Spacer()
+            Button(action: onShoot) {
+                Label("撮る", systemImage: "camera.fill")
+                    .font(.title3.bold())
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.pink)
+            .controlSize(.large)
             HStack(spacing: 16) {
                 Button("タイトルへ", action: onTitle)
                     .buttonStyle(.bordered)
