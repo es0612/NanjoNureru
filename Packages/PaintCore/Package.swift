@@ -7,5 +7,6 @@ let package = Package(
     products: [.library(name: "PaintCore", targets: ["PaintCore"])],
     targets: [
         .target(name: "PaintCore", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .testTarget(name: "PaintCoreTests", dependencies: ["PaintCore"], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )
