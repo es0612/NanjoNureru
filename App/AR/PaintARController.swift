@@ -1,0 +1,230 @@
+import ARKit
+import Combine
+import RealityKit
+import UIKit
+
+/// AR セッション・当たり判定・連射・しぶきの配置を受け持つ。数える判断は GameModel に任せる。
+final class PaintARController: NSObject, ARSessionDelegate {
+    private let model: GameModel
+    private var arView: ARView?
+    private var resources: SplatResources?
+    private let splatRoot = AnchorEntity(world: .zero)
+    private var updateSub: Cancellable?
+
+    private let shotsPerSecond = 12.0
+    private let spread: CGFloat = 22
+    private var fireAccumulator = 0.0
+    private var layerOffset: Float = 0
+    private var colorIndex = 0
+    private var planeIDs = Set<UUID>()
+    private let haptic = UIImpactFeedbackGenerator(style: .light)
+
+    #if DEBUG
+    private var frameCount = 0
+    private var fpsWindow = 0.0
+    /// 計測用: 起動の合図 autoFire で、自動でスタートして撃ち続け、終了の 5 秒後にアプリを閉じる。
+    private let autoFire = ProcessInfo.processInfo.arguments.contains("autoFire")
+    private var finishedFor = 0.0
+    private var shots = 0
+    private var misses = 0
+    #endif
+
+    init(model: GameModel) {
+        self.model = model
+    }
+
+    func makeView() -> ARView {
+        let view = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
+        arView = view
+        view.session.delegate = self
+        view.renderOptions.insert(.disableMotionBlur)
+        view.scene.addAnchor(splatRoot)
+
+        let coaching = ARCoachingOverlayView()
+        coaching.session = view.session
+        coaching.goal = .anyPlane
+        coaching.activatesAutomatically = true
+        coaching.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(coaching)
+
+        resources = try? SplatResources()
+        updateSub = view.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
+            self?.tick(dt: event.deltaTime)
+        }
+
+        // スキャン中は画面に触らないことが多いので、遊んでいる間は自動ロックしない。
+        UIApplication.shared.isIdleTimerDisabled = true
+
+        let config = ARWorldTrackingConfiguration()
+        config.planeDetection = [.horizontal, .vertical]
+        view.session.run(config)
+        return view
+    }
+
+    /// もう一回の前に、置いたしぶきを消す。次のラウンドは色を変える。
+    func clearSplats() {
+        splatRoot.children.removeAll()
+        layerOffset = 0
+        colorIndex += 1
+    }
+
+    func snapshot(_ completion: @escaping (UIImage?) -> Void) {
+        guard let arView else { return completion(nil) }
+        arView.snapshot(saveToHDR: false) { completion($0) }
+    }
+
+    // MARK: - 毎フレーム
+
+    private func tick(dt: TimeInterval) {
+        logMetrics(dt: dt)
+        model.tick(dt: dt)
+        driveAutoFire(dt: dt)
+        updateAim()
+
+        guard model.isFiring, model.round.acceptsHits else {
+            fireAccumulator = 0
+            return
+        }
+        haptic.prepare()
+        fireAccumulator += dt * shotsPerSecond
+        while fireAccumulator >= 1 {
+            fireAccumulator -= 1
+            fireOne()
+        }
+    }
+
+    private func updateAim() {
+        guard let arView else { return }
+        let center = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
+        let onSurface = hitTest(center) != nil
+        if model.aimOnSurface != onSurface { model.aimOnSurface = onSurface }
+    }
+
+    // MARK: - 撃つ
+
+    private func fireOne() {
+        guard let arView, let resources else { return }
+        let b = arView.bounds
+        let point = CGPoint(
+            x: b.midX + .random(in: -spread ... spread),
+            y: b.midY + .random(in: -spread ... spread)
+        )
+        #if DEBUG
+        shots += 1
+        #endif
+        guard let hit = hitTest(point) else {
+            #if DEBUG
+            misses += 1
+            #endif
+            return
+        }
+        let camera = arView.cameraTransform.translation
+        var normal = hit.normal
+        if simd_dot(normal, camera - hit.position) < 0 { normal = -normal }
+
+        let color = colorIndex % SplatResources.palette.count
+        let ball = ModelEntity(mesh: resources.ballMesh, materials: [resources.ballMaterials[color]])
+        let down = arView.cameraTransform.matrix.columns.1
+        ball.position = camera - SIMD3(down.x, down.y, down.z) * 0.08
+        splatRoot.addChild(ball)
+
+        let duration = max(0.06, Double(simd_distance(camera, hit.position)) / 10.0)
+        var target = Transform()
+        target.translation = hit.position
+        ball.move(to: target, relativeTo: nil, duration: duration, timingFunction: .linear)
+
+        let size = Float.random(in: 0.12 ... 0.24)
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self, weak ball] in
+            ball?.removeFromParent()
+            guard let self else { return }
+            // 着弾した時点でプレイ中のときだけ数え、しぶきを置く（タイムアップ後・一時停止中は捨てる）。
+            guard self.model.registerHit(center: hit.position, normal: normal, size: size) else { return }
+            self.placeSplat(at: hit.position, normal: normal, size: size, color: color)
+        }
+    }
+
+    /// 見つかった平面に当て、なければ推定の平面に当てる（平面のみだと弾の約半分が外れたため）。
+    private func hitTest(_ point: CGPoint) -> (position: SIMD3<Float>, normal: SIMD3<Float>)? {
+        guard let arView,
+              let r = arView.raycast(from: point, allowing: .existingPlaneGeometry, alignment: .any).first
+                ?? arView.raycast(from: point, allowing: .estimatedPlane, alignment: .any).first
+        else { return nil }
+        let t = r.worldTransform
+        return (
+            SIMD3(t.columns.3.x, t.columns.3.y, t.columns.3.z),
+            simd_normalize(SIMD3(t.columns.1.x, t.columns.1.y, t.columns.1.z))
+        )
+    }
+
+    private func placeSplat(at position: SIMD3<Float>, normal: SIMD3<Float>, size: Float, color: Int) {
+        guard let resources, let material = resources.splatMaterials[color].randomElement() else { return }
+        let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
+        splat.scale = SIMD3(size, 1, size)
+        let align = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: normal)
+        let twist = simd_quatf(angle: .random(in: 0 ... (2 * .pi)), axis: SIMD3<Float>(0, 1, 0))
+        splat.orientation = align * twist
+        layerOffset = layerOffset > 0.003 ? 0 : layerOffset + 0.00004
+        splat.position = position + normal * (0.003 + layerOffset)
+        splatRoot.addChild(splat)
+        haptic.impactOccurred(intensity: 0.4)
+    }
+
+    // MARK: - ARSessionDelegate
+
+    func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
+        for case let plane as ARPlaneAnchor in anchors { planeIDs.insert(plane.identifier) }
+        model.surfacesChanged(planeCount: planeIDs.count)
+    }
+
+    func session(_ session: ARSession, didRemove anchors: [ARAnchor]) {
+        for case let plane as ARPlaneAnchor in anchors { planeIDs.remove(plane.identifier) }
+        model.surfacesChanged(planeCount: planeIDs.count)
+    }
+
+    func session(_ session: ARSession, cameraDidChangeTrackingState camera: ARCamera) {
+        if case .normal = camera.trackingState {
+            model.setTrackingNormal(true)
+        } else {
+            model.setTrackingNormal(false)
+        }
+    }
+
+    // MARK: - 計測（Debug のみ）
+
+    private func driveAutoFire(dt: TimeInterval) {
+        #if DEBUG
+        guard autoFire else { return }
+        switch model.round.phase {
+        case .ready: model.start()
+        case .playing: model.isFiring = true
+        case .finished:
+            finishedFor += dt
+            if finishedFor > 5 { exit(0) }
+        default: break
+        }
+        #endif
+    }
+
+    private func logMetrics(dt: TimeInterval) {
+        #if DEBUG
+        frameCount += 1
+        fpsWindow += dt
+        guard fpsWindow >= 1 else { return }
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        let footMB = kr == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : -1
+        print(String(
+            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d",
+            frameCount, model.splatCount, "\(model.round.phase)", model.round.remaining,
+            model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0
+        ))
+        frameCount = 0
+        fpsWindow = 0
+        #endif
+    }
+}

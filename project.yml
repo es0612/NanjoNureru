@@ -34,3 +34,24 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_EMIT_LOC_STRINGS: YES
+  AppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    dependencies:
+      - target: RoomPaint
+      - package: PaintCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asapapalab.RoomPaintTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/RoomPaint.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RoomPaint"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  RoomPaint:
+    build:
+      targets:
+        RoomPaint: all
+        AppTests: [test]
+    test:
+      targets: [AppTests]

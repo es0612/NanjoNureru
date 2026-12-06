@@ -1,0 +1,97 @@
+import Foundation
+import PaintCore
+import Testing
+@testable import RoomPaint
+
+struct GameModelTests {
+    private func testStore() -> BestScoreStore {
+        let name = "test-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        d.removePersistentDomain(forName: name)
+        return BestScoreStore(defaults: d)
+    }
+
+    private func playingModel() -> GameModel {
+        let m = GameModel(store: testStore())
+        m.surfacesChanged(planeCount: 1)
+        m.start()
+        return m
+    }
+
+    @Test func hitsAfterFinishAreIgnored() {
+        let m = playingModel()
+        m.tick(dt: 60)
+        #expect(!m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2))
+        #expect(m.splatCount == 0)
+        #expect(m.area.squareMeters == 0)
+    }
+
+    @Test func hitsWhilePausedAreIgnored() {
+        let m = playingModel()
+        m.setTrackingNormal(false)
+        #expect(m.round.phase == .paused)
+        #expect(!m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2))
+        #expect(m.splatCount == 0)
+    }
+
+    @Test func resumesOnlyWhenTrackingAndAppAreBothBack() {
+        let m = playingModel()
+        m.setAppActive(false)
+        m.setTrackingNormal(false)
+        m.setAppActive(true)
+        #expect(m.round.phase == .paused)
+        m.setTrackingNormal(true)
+        #expect(m.round.phase == .playing)
+        m.tick(dt: 60)
+        #expect(m.round.phase == .finished)
+    }
+
+    @Test func holdingFireSurvivesATrackingBlip() {
+        let m = playingModel()
+        m.isFiring = true
+        m.setTrackingNormal(false)
+        m.setTrackingNormal(true)
+        #expect(m.round.phase == .playing)
+        #expect(m.isFiring)
+    }
+
+    @Test func leavingTheAppStopsFiring() {
+        let m = playingModel()
+        m.isFiring = true
+        m.setAppActive(false)
+        m.setAppActive(true)
+        #expect(!m.isFiring)
+    }
+
+    @Test func finishRecordsResultOnce() {
+        let m = playingModel()
+        #expect(m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2))
+        m.tick(dt: 60)
+        m.tick(dt: 1)
+        #expect(m.lastResult?.isNewBest == true)
+        #expect((m.lastResult?.area ?? 0) > 0)
+        #expect(m.store.playCount == 1)
+    }
+
+    @Test func restartClearsForSecondLap() {
+        let m = playingModel()
+        m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2)
+        m.tick(dt: 60)
+        m.restart()
+        #expect(m.splatCount == 0)
+        #expect(m.area.squareMeters == 0)
+        #expect(m.lastResult == nil)
+        #expect(m.round.phase == .playing)
+        #expect(m.round.remaining == 60)
+        m.tick(dt: 60)
+        #expect(m.round.phase == .finished)
+        #expect(m.store.playCount == 2)
+    }
+
+    @MainActor @Test func splatResourcesBuildEveryColorAndPattern() throws {
+        let r = try SplatResources()
+        #expect(r.splatMaterials.count == 4)
+        #expect(r.splatMaterials.allSatisfy { $0.count == 4 })
+        #expect(r.ballMaterials.count == 4)
+    }
+}

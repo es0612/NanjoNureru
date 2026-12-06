@@ -13,11 +13,11 @@ test-core:
 	swift test --package-path Packages/PaintCore
 
 # 実機向けにビルドする（端末は不要）
-build:
+build: generate
 	xcodebuild $(PROJECT) -destination 'generic/platform=iOS' -derivedDataPath $(DEVICE_DD) -allowProvisioningUpdates build
 
 # 実機に渡す前に毎回: Simulator で起動して 10 秒生きているか
-sim-smoke:
+sim-smoke: generate
 	./scripts/sim-smoke.sh
 
 # ペアリング済みの iPhone に入れる
