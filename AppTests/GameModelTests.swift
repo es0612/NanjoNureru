@@ -63,6 +63,32 @@ struct GameModelTests {
         #expect(!m.isFiring)
     }
 
+    @Test func finishCallsOnFinishOnce() {
+        let m = playingModel()
+        var calls = 0
+        m.onFinish = { calls += 1 }
+        m.tick(dt: 60)
+        m.tick(dt: 1)
+        #expect(calls == 1)
+    }
+
+    @MainActor @Test func soundPlayerPlaysEverySound() {
+        let player = SoundPlayer()
+        #expect(player.play(.shot))
+        #expect(player.play(.splat))
+        #expect(player.play(.finish))
+    }
+
+    /// 連射（1 秒に十数回）で画面が止まらないよう、1 回の play は 2ms 以内（AVAudioPlayer では約 21ms だった）。
+    @MainActor @Test func playIsCheapEnoughForRapidFire() {
+        let player = SoundPlayer()
+        player.play(.splat)
+        let start = Date()
+        for _ in 0 ..< 120 { player.play(.splat) }
+        let ms = Date().timeIntervalSince(start) * 1000 / 120
+        #expect(ms < 2, "play() avg \(ms) ms")
+    }
+
     @Test func finishRecordsResultOnce() {
         let m = playingModel()
         #expect(m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2))

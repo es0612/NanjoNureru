@@ -1,6 +1,7 @@
 import ARKit
 import AVFoundation
 import Combine
+import PaintCore
 import RealityKit
 import UIKit
 
@@ -18,7 +19,10 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var layerOffset: Float = 0
     private var colorIndex = 0
     private var planeIDs = Set<UUID>()
+    private var density = SplatDensity()
     private let haptic = UIImpactFeedbackGenerator(style: .light)
+    private let sounds = SoundPlayer()
+    private var shotCount = 0
 
     #if DEBUG
     private var frameCount = 0
@@ -34,6 +38,8 @@ final class PaintARController: NSObject, ARSessionDelegate {
 
     init(model: GameModel) {
         self.model = model
+        super.init()
+        model.onFinish = { [weak self] in self?.sounds.play(.finish) }
     }
 
     func makeView() -> ARView {
@@ -79,6 +85,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
     /// もう一回の前に、置いたしぶきを消す。次のラウンドは色を変える。
     func clearSplats() {
         splatRoot.children.removeAll()
+        density.reset()
         layerOffset = 0
         colorIndex += 1
     }
@@ -137,6 +144,10 @@ final class PaintARController: NSObject, ARSessionDelegate {
         var normal = hit.normal
         if simd_dot(normal, camera - hit.position) < 0 { normal = -normal }
 
+        // 発射の音は 3 発に 1 回だけ（毎発だとうるさい）。
+        shotCount += 1
+        if shotCount % 3 == 1 { sounds.play(.shot) }
+
         let color = colorIndex % SplatResources.palette.count
         let ball = ModelEntity(mesh: resources.ballMesh, materials: [resources.ballMaterials[color]])
         let down = arView.cameraTransform.matrix.columns.1
@@ -154,6 +165,10 @@ final class PaintARController: NSObject, ARSessionDelegate {
             guard let self else { return }
             // 着弾した時点でプレイ中のときだけ数え、しぶきを置く（タイムアップ後・一時停止中は捨てる）。
             guard self.model.registerHit(center: hit.position, normal: normal, size: size) else { return }
+            self.haptic.impactOccurred(intensity: 0.4)
+            self.sounds.play(.splat)
+            // 同じ所に重ねすぎない（面積はもう数えてある）。
+            guard self.density.admit(hit.position) else { return }
             self.placeSplat(at: hit.position, normal: normal, size: size, color: color)
         }
     }
@@ -181,7 +196,6 @@ final class PaintARController: NSObject, ARSessionDelegate {
         layerOffset = layerOffset > 0.003 ? 0 : layerOffset + 0.00004
         splat.position = position + normal * (0.003 + layerOffset)
         splatRoot.addChild(splat)
-        haptic.impactOccurred(intensity: 0.4)
     }
 
     // MARK: - ARSessionDelegate
@@ -246,9 +260,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
         }
         let footMB = kr == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : -1
         print(String(
-            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d",
+            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d",
             frameCount, model.splatCount, "\(model.round.phase)", model.round.remaining,
-            model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0
+            model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0, splatRoot.children.count
         ))
         frameCount = 0
         fpsWindow = 0

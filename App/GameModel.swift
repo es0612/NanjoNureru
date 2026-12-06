@@ -19,6 +19,8 @@ final class GameModel {
     var aimOnSurface = false
     /// カメラを許可していない（AR セッションが失敗した）。
     var cameraDenied = false
+    /// ラウンドが終わった瞬間に 1 回呼ぶ（終了の音）。
+    @ObservationIgnored var onFinish: (() -> Void)?
 
     private var trackingNormal = true
     private var appActive = true
@@ -34,6 +36,7 @@ final class GameModel {
         isFiring = false
         let painted = area.squareMeters
         lastResult = (painted, store.record(painted))
+        onFinish?()
     }
 
     /// 着弾を数える。プレイ中でなければ数えずに false を返す（しぶきも置かない）。
