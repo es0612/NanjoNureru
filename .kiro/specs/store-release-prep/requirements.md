@@ -41,7 +41,7 @@ RoomPaint（仮名）v1.0 を App Store に出せる状態にする「申請準�
 
 #### Acceptance Criteria
 1. WHEN オーナーが同じ所を動かずに 60 秒撃ち続けた THEN RoomPaint アプリ SHALL 結果画面に 1.0m² 未満の面積を出す
-2. WHEN オーナーが床の 1m 四方をすき間なく塗った THEN RoomPaint アプリ SHALL 結果画面に 0.8〜1.2m² の面積を出す
+2. WHEN オーナーが床の 1m 四方の印の中を、照準を印の 10cm 内側までにして、すき間なく塗った THEN RoomPaint アプリ SHALL 結果画面に 0.8〜1.2m² の面積を出す（2026-12-13 訂正: 印いっぱいまで塗ると、しぶきの半径と散らばりの分で 1.2〜1.5m² になる見積もりのため）
 3. WHEN オーナーが確認ページ（p2-q1）に 2 つの数字を答えた THEN Claude SHALL その数字と判定を `.kiro/specs/room-paint/device-checks.md` に書き足す
 4. IF どちらかの数字が線を外れた THEN Claude SHALL 申請の準備を進める前に、原因を調べるタスクを足してオーナーに知らせる
 5. WHILE 2 つの数字が届いていない間 THE Claude SHALL この確認を待たずにできる要件（2〜10）を進め、面積の状態を validating と書く
