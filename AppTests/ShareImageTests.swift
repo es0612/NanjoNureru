@@ -27,13 +27,34 @@ struct ShareImageTests {
 
     @Test func composeKeepsPhotoSize() {
         let photo = solid(.red, size: CGSize(width: 500, height: 1000))
-        let out = ShareImage.compose(photo: photo, areaText: "2.35 m² 塗った", title: "RoomPaint")
+        let out = ShareImage.compose(
+            photo: photo, areaText: "2.35 m² 塗った", subText: "約 1.5 畳ぶん", title: "なまえ", hint: "App Store で「なまえ」を検索"
+        )
         #expect(out.size == CGSize(width: 500, height: 1000))
+    }
+
+    /// 畳と帰り道が無くても落ちず、大きさも変わらない。
+    @Test func composeWithoutSubTextAndHintKeepsPhotoSize() {
+        let photo = solid(.red, size: CGSize(width: 500, height: 1000))
+        let out = ShareImage.compose(photo: photo, areaText: "0.00 m² 塗った", subText: nil, title: "なまえ", hint: nil)
+        #expect(out.size == CGSize(width: 500, height: 1000))
+    }
+
+    /// 帰り道の行は、帯の下のほうに描かれる（無いときと画素が変わる）。
+    @Test func hintChangesTheBand() {
+        let photo = solid(.red, size: CGSize(width: 500, height: 1000))
+        let with = ShareImage.compose(
+            photo: photo, areaText: "2.35 m² 塗った", subText: "約 1.5 畳ぶん", title: "なまえ", hint: "App Store で「なまえ」を検索"
+        )
+        let without = ShareImage.compose(photo: photo, areaText: "2.35 m² 塗った", subText: nil, title: "", hint: nil)
+        #expect(with.pngData() != without.pngData())
     }
 
     @Test func composeDrawsBand() {
         let photo = solid(.red, size: CGSize(width: 500, height: 1000))
-        let out = ShareImage.compose(photo: photo, areaText: "2.35 m² 塗った", title: "RoomPaint")
+        let out = ShareImage.compose(
+            photo: photo, areaText: "2.35 m² 塗った", subText: "約 1.5 畳ぶん", title: "なまえ", hint: "App Store で「なまえ」を検索"
+        )
         let scale = Int(out.scale)
         let band = pixel(out, x: 250 * scale, y: 960 * scale)
         let top = pixel(out, x: 250 * scale, y: 100 * scale)

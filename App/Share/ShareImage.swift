@@ -1,8 +1,9 @@
 import UIKit
 
-/// 共有する画像: 撮った写真の下に半透明の帯を敷き、塗った面積とアプリ名を重ねる。
+/// 共有する画像: 撮った写真の下に半透明の帯を敷き、塗った面積・畳の数・アプリへの帰り道を重ねる。
 enum ShareImage {
-    static func compose(photo: UIImage, areaText: String, title: String) -> UIImage {
+    /// subText は面積の下の 1 行（畳の数）。hint は帰り道の 1 行で、無ければ title を出す。
+    static func compose(photo: UIImage, areaText: String, subText: String?, title: String, hint: String?) -> UIImage {
         let size = photo.size
         let format = UIGraphicsImageRendererFormat()
         format.scale = photo.scale
@@ -14,25 +15,30 @@ enum ShareImage {
             UIColor.black.withAlphaComponent(0.55).setFill()
             ctx.fill(band)
 
-            let areaFont = UIFont.systemFont(ofSize: bandHeight * 0.36, weight: .heavy)
-            let titleFont = UIFont.systemFont(ofSize: bandHeight * 0.18, weight: .bold)
+            let areaFont = UIFont.systemFont(ofSize: bandHeight * 0.32, weight: .heavy)
+            let subFont = UIFont.systemFont(ofSize: bandHeight * 0.17, weight: .bold)
+            let titleFont = UIFont.systemFont(ofSize: bandHeight * 0.14, weight: .bold)
             let center = NSMutableParagraphStyle()
             center.alignment = .center
             let areaAttrs: [NSAttributedString.Key: Any] = [
                 .font: areaFont, .foregroundColor: UIColor.white, .paragraphStyle: center,
             ]
+            let subAttrs: [NSAttributedString.Key: Any] = [
+                .font: subFont, .foregroundColor: UIColor.white, .paragraphStyle: center,
+            ]
             let titleAttrs: [NSAttributedString.Key: Any] = [
                 .font: titleFont, .foregroundColor: UIColor.white.withAlphaComponent(0.85), .paragraphStyle: center,
             ]
-            let areaHeight = areaFont.lineHeight
-            let titleHeight = titleFont.lineHeight
-            let top = band.minY + (bandHeight - areaHeight - titleHeight) / 2
-            (areaText as NSString).draw(
-                in: CGRect(x: 0, y: top, width: size.width, height: areaHeight), withAttributes: areaAttrs
-            )
-            (title as NSString).draw(
-                in: CGRect(x: 0, y: top + areaHeight, width: size.width, height: titleHeight), withAttributes: titleAttrs
-            )
+            let lines: [(String, [NSAttributedString.Key: Any], CGFloat)] = [
+                (areaText, areaAttrs, areaFont.lineHeight),
+                (subText ?? "", subAttrs, subText == nil ? 0 : subFont.lineHeight),
+                (hint ?? title, titleAttrs, titleFont.lineHeight),
+            ]
+            var y = band.minY + (bandHeight - lines.reduce(0) { $0 + $1.2 }) / 2
+            for (text, attrs, height) in lines where height > 0 {
+                (text as NSString).draw(in: CGRect(x: 0, y: y, width: size.width, height: height), withAttributes: attrs)
+                y += height
+            }
         }
     }
 }

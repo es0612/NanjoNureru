@@ -32,6 +32,9 @@ struct GameView: View {
         .onChange(of: scenePhase) { _, phase in
             model.setAppActive(phase == .active)
         }
+        #if DEBUG
+        .onAppear { applyDebugArguments() }
+        #endif
         .sheet(isPresented: Binding(get: { shareImage != nil }, set: { if !$0 { shareImage = nil } })) {
             if let shareImage {
                 SharePreviewSheet(image: shareImage) { self.shareImage = nil }
@@ -49,6 +52,7 @@ struct GameView: View {
         case .finished:
             ResultView(
                 area: model.lastResult?.area ?? model.area.squareMeters,
+                tatamiText: Tatami.text(squareMeters: model.lastResult?.area ?? model.area.squareMeters),
                 best: model.store.best,
                 isNewBest: model.lastResult?.isNewBest ?? false,
                 acceptsInput: model.acceptsResultInput,
@@ -73,7 +77,8 @@ extension GameView {
         controller.snapshot { photo in
             guard let photo else { return }
             let composed = ShareImage.compose(
-                photo: photo, areaText: String(format: "%.2f m² 塗った", area), title: "RoomPaint"
+                photo: photo, areaText: String(format: "%.2f m² 塗った", area),
+                subText: Tatami.text(squareMeters: area), title: AppInfo.displayName, hint: AppInfo.storeHint
             )
             #if DEBUG
             // 確認用: Mac に取り出して見られるよう、アプリの書類フォルダにも保存する。
@@ -86,6 +91,37 @@ extension GameView {
         }
     }
 }
+
+#if DEBUG
+extension GameView {
+    /// 画面の確認用: Simulator では AR が動かないので、起動の合図で結果画面（debugResult）や
+    /// 共有のプレビュー（debugShare）まで進める。debugZero を足すと、1 発も当てずに終わる。
+    private func applyDebugArguments() {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("debugResult") || args.contains("debugShare") else { return }
+        model.surfacesChanged(planeCount: 1)
+        model.start()
+        for i in 0 ..< (args.contains("debugZero") ? 0 : 40) {
+            model.registerHit(center: [Float(i % 8) * 0.2, 0, Float(i / 8) * 0.2], normal: [0, 1, 0], size: 0.24)
+        }
+        model.tick(dt: 61)
+        model.tick(dt: 2)
+        guard args.contains("debugShare") else { return }
+        let size = CGSize(width: 1206, height: 2622)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let photo = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            UIColor.darkGray.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+        }
+        let area = model.lastResult?.area ?? 0
+        shareImage = ShareImage.compose(
+            photo: photo, areaText: String(format: "%.2f m² 塗った", area),
+            subText: Tatami.text(squareMeters: area), title: AppInfo.displayName, hint: AppInfo.storeHint
+        )
+    }
+}
+#endif
 
 struct ARContainer: UIViewRepresentable {
     let controller: PaintARController

@@ -8,7 +8,7 @@ struct CameraDeniedView: View {
                 .font(.system(size: 56))
             Text("カメラが使えません")
                 .font(.title2.bold())
-            Text("部屋を塗るにはカメラが必要です。設定で RoomPaint のカメラを許可してください。")
+            Text("部屋を塗るにはカメラが必要です。設定で \(AppInfo.displayName) のカメラを許可してください。")
                 .multilineTextAlignment(.center)
             Button("設定を開く") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {

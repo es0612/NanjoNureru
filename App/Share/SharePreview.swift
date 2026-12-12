@@ -17,7 +17,7 @@ struct SharePreviewSheet: View {
                     .buttonStyle(.bordered)
                 ShareLink(
                     item: Image(uiImage: image),
-                    preview: SharePreview("RoomPaint", image: Image(uiImage: image))
+                    preview: SharePreview(AppInfo.displayName, image: Image(uiImage: image))
                 ) {
                     Label("共有", systemImage: "square.and.arrow.up")
                 }

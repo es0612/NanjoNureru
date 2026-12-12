@@ -161,7 +161,7 @@ public enum Tatami {
 ```
 - **Preconditions**: なし（どんな値でも落ちない）
 - **Postconditions**: 0 以上の値を返す。1.62 を渡すと 1.0
-- 小数 1 桁に丸めて文字にするのは画面側（`ResultView`・`ShareImage` の呼び出し側）
+- 小数 1 桁の文字（「約 3.3 畳ぶん」）も `Tatami.text(squareMeters:)` として PaintCore に置いた（2026-12-13 実装時に変更。結果画面と共有画像で同じ文字を使い、Mac でテストできるため）
 
 ### App
 
@@ -293,7 +293,7 @@ final class MetricsLog {
 - `Makefile`: `.device` が無いとき止まる → 書いた後は進む、の 2 回を続けて確かめる
 
 ### Simulator での確認（Claude）
-- タイトルのリンク、スキャン画面の 1 行、結果画面の畳を画面に撮る（`forceGame` と、結果画面を出すための Debug の合図を足す）
+- タイトルのリンク、スキャン画面の 1 行、結果画面の畳を画面に撮る。合図: `debugTitle`（タイトル）／`forceGame`（スキャン）／`forceGame debugResult`（結果。`debugZero` を足すと 0m²）／`forceGame debugShare`（共有のプレビュー）。起動から 12 秒以上待って撮る（6 秒では起動画面の白が写った。2026-12-13）
 - `make sim-smoke` を、実機に渡す前に毎回
 
 ### 実機での確認（オーナー・1 枚のチェック表）

@@ -6,8 +6,15 @@ struct ScanOverlay: View {
     let onStart: () -> Void
 
     var body: some View {
-        VStack {
+        VStack(spacing: 12) {
             Spacer()
+            // 歩き回る遊びなので、始める前に一言だけ出す（プレイ中はこの画面ごと消える）。
+            Text("まわりの人や物に気をつけて遊んでください")
+                .font(.footnote.bold())
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(.black.opacity(0.5), in: Capsule())
+                .foregroundStyle(.white)
             if ready {
                 Button("スタート", action: onStart)
                     .font(.title2.bold())

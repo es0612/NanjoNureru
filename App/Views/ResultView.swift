@@ -3,6 +3,8 @@ import SwiftUI
 /// 結果画面。AR は後ろで動いたまま（塗った部屋が見える）。
 struct ResultView: View {
     let area: Float
+    /// 面積を畳で言った 1 行（例: 約 3.3 畳ぶん）。
+    let tatamiText: String
     let best: Float
     let isNewBest: Bool
     /// 終わった瞬間のタップで押されないよう、少しの間ボタンを効かなくする。
@@ -22,6 +24,8 @@ struct ResultView: View {
                 }
                 Text(String(format: "%.2f m²", area))
                     .font(.system(size: 56, weight: .heavy, design: .rounded))
+                Text(tatamiText)
+                    .font(.title3.bold())
                 Text(String(format: "ベスト %.2f m²", best))
                     .font(.headline)
             }

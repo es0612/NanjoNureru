@@ -8,7 +8,7 @@ struct TitleView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            Text("RoomPaint")
+            Text(AppInfo.displayName)
                 .font(.system(size: 48, weight: .heavy, design: .rounded))
             Text("60 秒で、部屋をどれだけ塗れる？")
                 .font(.title3)
@@ -26,7 +26,11 @@ struct TitleView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .padding(.horizontal, 40)
-            .padding(.bottom, 48)
+            if let url = AppInfo.privacyPolicyURL {
+                Link("プライバシーポリシー", destination: url)
+                    .font(.footnote)
+            }
+            Spacer().frame(height: 32)
         }
     }
 }
