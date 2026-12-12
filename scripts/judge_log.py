@@ -7,7 +7,11 @@
 使い方:
   python3 scripts/judge_log.py build/device.log              # 手で遊んだ回
   python3 scripts/judge_log.py --stationary build/device.log # 置きっぱなしの自動連射（autoFire）
+  python3 scripts/judge_log.py build/rp-logs/rp-….log        # 端末の中から取り出したログ（make device-pull）
 終了コード: FAIL が 1 つでもあれば 1、なければ 0。
+
+leftMB（残りメモリ）・gfxMB（画像系のメモリ）の欄は、あれば INFO として出す。合否には使わない
+（線をまだ決めていない。2026-12-13）。
 """
 import argparse
 import re
@@ -28,6 +32,19 @@ def parse(lines):
         fields = dict(re.findall(r"(\w+)=([^\s]+)", line[line.index("[RP]"):]))
         rows.append(fields)
     return rows
+
+
+def numbers(rows, key):
+    """欄の値を数として集める。欄が無い行、数でない値（nan・空）は飛ばす。"""
+    values = []
+    for r in rows:
+        try:
+            v = float(r[key])
+        except (KeyError, ValueError):
+            continue
+        if v == v and v >= 0:
+            values.append(v)
+    return values
 
 
 def laps(rows):
@@ -75,6 +92,17 @@ def judge(lines, stationary):
         third = float(done[2][1]["footMB"])
         verdict = "PASS" if third <= first + MAX_LAP_MEMORY_GROWTH_MB else "FAIL"
         out.append((verdict, f"3 周目のメモリ {third:.0f}MB ≦ 1 周目 {first:.0f}MB ＋{MAX_LAP_MEMORY_GROWTH_MB}MB（§7 #3）"))
+    left, gfx = numbers(rows, "leftMB"), numbers(rows, "gfxMB")
+    if left or gfx:
+        parts = []
+        if left and max(left) > 0:
+            parts.append(f"残りメモリの最小 {min(left):.0f}MB")
+        if gfx and max(gfx) > 0:
+            parts.append(f"画像系のメモリの最大 {max(gfx):.0f}MB")
+        if parts:
+            out.append(("INFO", "・".join(parts) + "（合否には使わない）"))
+        else:
+            out.append(("INFO", "残りメモリ・画像系のメモリの欄は 0 のままで、値が取れていない（Simulator では 0 になる）"))
     if any("signal 9" in line for line in lines):
         out.append(("WARN", "signal 9 で終わった（メモリ不足の強制終了か、上にスワイプして閉じたか。iPhone のクラッシュ記録で確かめる）"))
     return out

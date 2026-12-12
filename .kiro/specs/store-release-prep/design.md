@@ -128,7 +128,7 @@ graph LR
 | 3.1 | `App/Resources/PrivacyInfo.xcprivacy` | ビルドした `.app` の中にファイルがある |
 | 3.2〜3.3 | `TitleView` のリンク（`AppInfo.privacyPolicyURL`） | Simulator の画面を撮る |
 | 3.4〜3.6 | ポリシーの本文（置き場所はオーナーが選ぶ） | 本文の 3 文を、コードの動きと 1 行ずつ照らす |
-| 4.1〜4.4 | `project.yml` の 2 つのキー | ビルドした Info.plist を `plutil -p` で読む。保存は Simulator か実機で 2 回続けて試す |
+| 4.1〜4.4 | `project.yml` の 2 つのキー | ビルドした Info.plist を `plutil -p` で読む。保存は `make sim-share`（Simulator で 2 回続けて押す画面テスト）と、実機のチェック表 |
 | 5.1〜5.3 | `ScanOverlay` の 1 行 | Simulator の画面を撮る（スキャン中・スタート前） |
 | 6.1〜6.5 | `PaintCore.Tatami`、`ResultView`、`ShareImage` | `TatamiTests`、`ShareImageTests` |
 | 7.1〜7.3 | `ShareImage.compose` の帯 | `ShareImageTests`（大きさ・帯） |
@@ -212,6 +212,9 @@ final class MetricsLog {
 - ファイル名は `rp-yyyyMMdd-HHmmss.log`。同じ秒に 2 回起動したら、後ろに `-2` を付ける
 - 書き込みに失敗しても遊びは止めない（標準出力には出る）
 - `[RP]` に足す欄: `leftMB`（`task_vm_info` の `limit_bytes_remaining`）、`gfxMB`（`ledger_tag_graphics_footprint`）。どちらも SDK のヘッダーで名前を確認した（2026-12-13）。`gfxMB` が画面の描画に使うメモリを全部含むかは未確認
+- Simulator では 2 つとも 0 のまま出る（2026-12-13 に確認）。実機で値が入るかは未確認（Task 8.3 で最初のログを読んで確かめる）。判定スクリプトは、この 2 つを合否に使わず INFO として出し、全部 0 のときは「値が取れていない」と出す
+- 実装で変えた点（2026-12-13）: `now` の既定値は今の時刻。開けたファイルを `fileURL` で読める（開けなければ nil）。同じ秒の 3 本目は `-3`。ログ以外のファイルは消さない
+- 製品向けの設定（Release）でビルドしたアプリに `MetricsLog` の型と `leftMB` の行が入っていないことを、`strings` で確かめた（Debug は 49 件と 1 件、Release は 0 件と 0 件。2026-12-13）
 - 製品のビルドには入らない（`#if DEBUG`）。Debug でも保存するのは数字だけで、画像は含めない
 
 ### Settings
@@ -223,7 +226,7 @@ final class MetricsLog {
 
 この書き方で生成された Info.plist に 2 つとも入ることを、Simulator 向けのビルドを `plutil -p` で読んで確かめた（2026-12-13。暗号化の申告は false と出る）。
 
-写真保存の説明文が無いときの今の iOS の動き（選択肢が出ない／落ちる）は未確認。どちらでも直し方は同じなので、足してから確かめる。
+写真保存の説明文が無いときの今の iOS の動き（選択肢が出ない／落ちる）は未確認。説明文を足した後の動きは、Simulator（iOS 26.x・日本語）で確かめた（2026-12-13、`make sim-share` を 2 周）: 1 回目に許可の画面が出て、説明文「撮った画像を写真に保存するために使います」が載る。2 回続けて保存でき、写真は 8 → 10 枚に増え、2 回ともプレビューに戻った。実機では未確認（Task 8.2 のチェック表）。
 
 #### PrivacyInfo.xcprivacy
 - 置き場所: `App/Resources/PrivacyInfo.xcprivacy`
@@ -233,7 +236,8 @@ final class MetricsLog {
 #### Makefile・.device
 - `DEVICE` は `.device` から読む。`.device` は `.gitignore` に入れる
 - `device-install`・`device-log`・`device-pull` の前に、`.device` が無いか空なら、作り方（`xcrun devicectl list devices` で見て、1 行で書く）を出して止まる（手順は終了コード 1、`make` は 2 を返す。2026-12-13 に、無い・空・有るの 3 通りで確認）
-- 足すコマンド: `make device-pull`（`Documents/rp-logs/` を `build/rp-logs/` に取り出す。`devicectl device copy from --domain-type appDataContainer` を使う）
+- 足すコマンド: `make sim-share`（共有シートの「画像を保存」を 2 回押す画面テスト。ふだんのテストとは別の scheme `RoomPaintUITests`。2026-12-13 に追加）
+- 足すコマンド: `make device-pull`（実機での取り出しは未確認。Simulator の中にできたログを同じ置き場所に置き、判定コマンドに通せることは確認した。2026-12-13。`Documents/rp-logs/` を `build/rp-logs/` に取り出す。`devicectl device copy from --domain-type appDataContainer` を使う）
 - 最初のコミット（82a0fc3）に残る端末 ID は、この設計では触らない。初めて push する前に、履歴から消すかをオーナーに選択式で聞く
 
 ### 素材と文書（コードの外）

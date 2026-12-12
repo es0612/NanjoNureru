@@ -34,6 +34,11 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var autoLap = 1
     private var shots = 0
     private var misses = 0
+    /// 計測の行を端末の中にも残す（Documents/rp-logs/。Mac からは make device-pull で取り出す）。
+    private let metricsLog = MetricsLog(
+        directory: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("rp-logs")
+    )
     #endif
 
     init(model: GameModel) {
@@ -236,7 +241,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
         case .finished:
             finishedFor += dt
             guard finishedFor > 5 else { return }
-            print("[RP] lap=\(autoLap) done")
+            emit("[RP] lap=\(autoLap) done")
             if autoLap >= 3 { exit(0) }
             autoLap += 1
             finishedFor = 0
@@ -259,14 +264,27 @@ final class PaintARController: NSObject, ARSessionDelegate {
                 task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
             }
         }
-        let footMB = kr == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : -1
-        print(String(
-            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d",
+        let ok = kr == KERN_SUCCESS
+        let footMB = ok ? Double(info.phys_footprint) / 1_048_576 : -1
+        // leftMB: OS に止められるまでの残り。gfxMB: 画像系のメモリ（何を含むかは未確認）。
+        let leftMB = ok ? Double(info.limit_bytes_remaining) / 1_048_576 : -1
+        let gfxMB = ok ? Double(info.ledger_tag_graphics_footprint) / 1_048_576 : -1
+        emit(String(
+            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f",
             frameCount, model.splatCount, "\(model.round.phase)", model.round.remaining,
-            model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0, splatRoot.children.count
+            model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0, splatRoot.children.count,
+            leftMB, gfxMB
         ))
         frameCount = 0
         fpsWindow = 0
         #endif
     }
+
+    #if DEBUG
+    /// 計測の行を、標準出力と端末の中のファイルの両方に出す。
+    private func emit(_ line: String) {
+        print(line)
+        metricsLog.write(line)
+    }
+    #endif
 }

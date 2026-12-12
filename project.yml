@@ -49,6 +49,18 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/RoomPaint.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RoomPaint"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  # 画面を押して確かめるテスト（共有シートの「画像を保存」）。遅いので、ふだんのテストとは別の scheme にする。
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [AppUITests]
+    dependencies:
+      - target: RoomPaint
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.asapapalab.RoomPaintUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: RoomPaint
 schemes:
   RoomPaint:
     build:
@@ -57,3 +69,10 @@ schemes:
         AppTests: [test]
     test:
       targets: [AppTests]
+  RoomPaintUITests:
+    build:
+      targets:
+        RoomPaint: all
+        AppUITests: [test]
+    test:
+      targets: [AppUITests]

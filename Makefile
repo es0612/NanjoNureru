@@ -1,4 +1,4 @@
-.PHONY: generate test-core test-app build sim-smoke check-device device-install device-log judge-log
+.PHONY: generate test-core test-app build sim-smoke sim-share check-device device-install device-log device-pull judge-log
 
 PROJECT = -project RoomPaint.xcodeproj -scheme RoomPaint
 # 端末の ID は git に入れない。未追跡のファイル .device に 1 行で書く。
@@ -25,6 +25,10 @@ build: generate
 sim-smoke: generate
 	./scripts/sim-smoke.sh
 
+# Simulator で、共有シートの「画像を保存」を 2 回続けて押し、写真に 2 枚増えたかを数える（1 分ほど）
+sim-share: generate
+	./scripts/sim-share.sh
+
 # 端末の ID が無ければ、作り方を出して止まる
 check-device:
 	@if [ -z "$(DEVICE)" ]; then \
@@ -41,6 +45,13 @@ device-install: check-device build
 # ロック解除を待って起動し、ログを build/device.log に残す（裏で走らせる）
 device-log: check-device
 	~/.claude/skills/ios-device-check/console-capture.sh $(DEVICE) com.asapapalab.RoomPaint build/device.log $(ARGS)
+
+# 端末の中に残したログ（Documents/rp-logs/。Debug のビルドだけ）を build/rp-logs/ に取り出す
+device-pull: check-device
+	mkdir -p build/rp-logs
+	xcrun devicectl device copy from --device $(DEVICE) --domain-type appDataContainer \
+		--domain-identifier com.asapapalab.RoomPaint --source Documents/rp-logs --destination build/rp-logs
+	@echo "新しい順に 3 本（判定は make judge-log LOG=<ファイル>）:"; ls -t build/rp-logs/*.log 2>/dev/null | head -3
 
 # 実機のログを設計 §7 の物差しで判定する（置きっぱなしの自動連射なら FLAGS=--stationary）
 judge-log:
