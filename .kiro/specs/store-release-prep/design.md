@@ -232,7 +232,7 @@ final class MetricsLog {
 
 #### Makefile・.device
 - `DEVICE` は `.device` から読む。`.device` は `.gitignore` に入れる
-- `device-install`・`device-log`・`device-pull` の前に、`.device` が無いか空なら、作り方（`xcrun devicectl list devices` で見て、1 行で書く）を出して終了コード 1 で止まる
+- `device-install`・`device-log`・`device-pull` の前に、`.device` が無いか空なら、作り方（`xcrun devicectl list devices` で見て、1 行で書く）を出して止まる（手順は終了コード 1、`make` は 2 を返す。2026-12-13 に、無い・空・有るの 3 通りで確認）
 - 足すコマンド: `make device-pull`（`Documents/rp-logs/` を `build/rp-logs/` に取り出す。`devicectl device copy from --domain-type appDataContainer` を使う）
 - 最初のコミット（82a0fc3）に残る端末 ID は、この設計では触らない。初めて push する前に、履歴から消すかをオーナーに選択式で聞く
 
@@ -273,7 +273,7 @@ final class MetricsLog {
 | ログのフォルダが作れない・書けない | 無視して続ける。標準出力のログは出る |
 | 面積が負の値・非数 | 畳の数は 0.0 |
 | ポリシーの URL が無い | リンクを出さない。完了の確認で止める |
-| `.device` が無い・空 | 作り方を出して止まる（終了コード 1） |
+| `.device` が無い・空 | 作り方を出して止まる（`make` は 0 以外で終わる） |
 | 写真への追加が許可されない | iOS の共有シートの動きに任せる。アプリは落ちない |
 | 試作が時間切れ・線の外 | no-go と記録して、製品には入れない |
 
