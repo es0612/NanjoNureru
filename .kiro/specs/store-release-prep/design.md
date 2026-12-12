@@ -221,14 +221,14 @@ final class MetricsLog {
 - `INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription`: 「撮った画像を写真に保存するために使います」
 - `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption`: NO
 
-この書き方で生成された Info.plist に入るかは、ビルドして `plutil -p` で確かめる（未確認）。入らなければ、Info.plist を自分で持つ形に変える。
+この書き方で生成された Info.plist に 2 つとも入ることを、Simulator 向けのビルドを `plutil -p` で読んで確かめた（2026-12-13。暗号化の申告は false と出る）。
 
 写真保存の説明文が無いときの今の iOS の動き（選択肢が出ない／落ちる）は未確認。どちらでも直し方は同じなので、足してから確かめる。
 
 #### PrivacyInfo.xcprivacy
 - 置き場所: `App/Resources/PrivacyInfo.xcprivacy`
 - 中身: 追跡しない／集めるデータなし／使う API は UserDefaults・理由 `CA92.1`（自アプリだけが読むデータ。Apple の原文で確認 2026-12-13）
-- XcodeGen がこのファイルをアプリの中に入れるかは、ビルドした `.app` を見て確かめる（未確認）
+- XcodeGen 2.44.1 は、このファイルをアプリの中に入れる（2026-12-13 に、ビルドした `.app` の中にあることを確認）
 
 #### Makefile・.device
 - `DEVICE` は `.device` から読む。`.device` は `.gitignore` に入れる
