@@ -3,6 +3,8 @@
 // 出るもの: a-tatami.png / b-corner.png / c-timer.png（1024×1024・透明なし）と、
 //           compare.png（180・60・29pt 相当を並べた見比べ用。角は iOS と同じ丸みで切る）
 //           2 周目（A が選ばれた後）: a2-orange.png / a2-pink.png と compare-a2.png
+//           3 周目（ピンクが選ばれた後）: 暗い表示用 a2-pink-dark.png（背景は透明）と、
+//           色付き用 a2-pink-tinted.png（グレースケール）、見比べ用 compare-a3.png
 import AppKit
 import CoreGraphics
 import Foundation
@@ -68,16 +70,65 @@ func drawA() -> CGImage {
 func drawA2(paint: UInt32) -> CGImage {
     let ctx = makeContext(Int(S))
     ctx.setFillColor(rgb(0xFFF1CC)); ctx.fill(CGRect(x: 0, y: 0, width: S, height: S))
+    drawA2Shapes(ctx, edge: rgb(0x2F5D3A), face: rgb(0xC4CC72), paint: rgb(paint))
+    return ctx.makeImage()!
+}
+
+/// A の 2 周目の形（畳とペンキ）だけを、渡された色で描く。背景は塗らない。
+/// 明るい用・暗い用・色付き用で、形と位置を同じにするために分けた。
+func drawA2Shapes(_ ctx: CGContext, edge: CGColor, face: CGColor, paint: CGColor) {
     ctx.saveGState()
     ctx.translateBy(x: S / 2, y: S / 2); ctx.rotate(by: -0.14); ctx.translateBy(x: -S / 2, y: -S / 2)
-    ctx.setFillColor(rgb(0x2F5D3A))   // 畳のへり
+    ctx.setFillColor(edge)   // 畳のへり
     ctx.addPath(CGPath(roundedRect: CGRect(x: 252, y: 102, width: 520, height: 820), cornerWidth: 32, cornerHeight: 32, transform: nil)); ctx.fillPath()
-    ctx.setFillColor(rgb(0xC4CC72))   // 畳の表
+    ctx.setFillColor(face)   // 畳の表
     ctx.fill(CGRect(x: 322, y: 102, width: 380, height: 820))
     ctx.restoreGState()
-    ctx.setFillColor(rgb(paint))      // ペンキ
+    ctx.setFillColor(paint)  // ペンキ
     ctx.addPath(blob(center: CGPoint(x: 590, y: 420), radius: 245, wobble: splat)); ctx.fillPath()
     circle(ctx, 290, 270, 54); circle(ctx, 850, 660, 42); circle(ctx, 400, 160, 28)
+}
+
+/// 暗い表示用: 背景を塗らず、透明のままにする（背景は iOS が用意する）。
+/// へりは、暗い地に沈まないよう、明るい用より明るい緑にする。
+func drawA2Dark(edge: UInt32) -> CGImage {
+    let ctx = CGContext(data: nil, width: Int(S), height: Int(S), bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    drawA2Shapes(ctx, edge: rgb(edge), face: rgb(0xC4CC72), paint: rgb(0xFF338C))
+    return ctx.makeImage()!
+}
+
+/// 色付き用: グレースケール。明るい所ほど、利用者が選んだ色が濃く乗る。
+/// 主役のペンキをいちばん明るく、畳の表を中くらい、へりを暗くする（色をそのままグレーにすると、
+/// ペンキが畳より暗くなり、背景がいちばん明るくなるので、部品ごとに濃さを決めた）。
+func drawA2Tinted() -> CGImage {
+    let ctx = CGContext(data: nil, width: Int(S), height: Int(S), bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!, bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+    func gray(_ v: CGFloat) -> CGColor { CGColor(colorSpace: CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!, components: [v, 1])! }
+    ctx.setFillColor(gray(0)); ctx.fill(CGRect(x: 0, y: 0, width: S, height: S))
+    drawA2Shapes(ctx, edge: gray(0.30), face: gray(0.55), paint: gray(1))
+    return ctx.makeImage()!
+}
+
+/// 見比べ用の目安: 暗い地（上が明るく下が暗い灰色）に、暗い表示用を重ねる。iOS の実際の地とは違う。
+func previewOnDark(_ foreground: CGImage) -> CGImage {
+    let ctx = makeContext(Int(S))
+    let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: [rgb(0x141414), rgb(0x313131)] as CFArray, locations: [0, 1])!
+    ctx.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: S), options: [])
+    ctx.draw(foreground, in: CGRect(x: 0, y: 0, width: S, height: S))
+    return ctx.makeImage()!
+}
+
+/// 見比べ用の目安: 色付き用のグレーを型にして、暗い地に 1 色を乗せる。iOS の実際の処理とは違う。
+func previewTinted(_ grayImage: CGImage, tint: UInt32) -> CGImage {
+    let maskCtx = CGContext(data: nil, width: Int(S), height: Int(S), bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+    maskCtx.draw(grayImage, in: CGRect(x: 0, y: 0, width: S, height: S))
+    let ctx = makeContext(Int(S))
+    let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: [rgb(0x141414), rgb(0x313131)] as CFArray, locations: [0, 1])!
+    ctx.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: S), options: [])
+    ctx.clip(to: CGRect(x: 0, y: 0, width: S, height: S), mask: maskCtx.makeImage()!)
+    ctx.setFillColor(rgb(tint)); ctx.fill(CGRect(x: 0, y: 0, width: S, height: S))
     return ctx.makeImage()!
 }
 
@@ -144,4 +195,10 @@ saveSheet(icons.map { $0.2 }, "compare.png")
 let a2Orange = drawA2(paint: 0xFF7A1A), a2Pink = drawA2(paint: 0xFF338C)
 save(a2Orange, "a2-orange.png"); save(a2Pink, "a2-pink.png")
 saveSheet([icons[0].2, a2Orange, a2Pink], "compare-a2.png")
-print("wrote \(icons.count) icons + compare.png + 2 second-round icons + compare-a2.png to \(outDir)")
+
+// 3 周目: 暗い表示用（へりの色を 2 通り）と、色付き用。
+// 見比べは上から、明るい用・暗い用（へりは明るい用と同じ）・暗い用（へりを明るく）・色付き（青）・色付き（オレンジ）
+let darkSameEdge = drawA2Dark(edge: 0x2F5D3A), darkLightEdge = drawA2Dark(edge: 0x5E9E6C), tinted = drawA2Tinted()
+save(darkSameEdge, "a2-pink-dark-same-edge.png"); save(darkLightEdge, "a2-pink-dark.png"); save(tinted, "a2-pink-tinted.png")
+saveSheet([a2Pink, previewOnDark(darkSameEdge), previewOnDark(darkLightEdge), previewTinted(tinted, tint: 0x3B82F6), previewTinted(tinted, tint: 0xFF9F0A)], "compare-a3.png")
+print("wrote \(icons.count) icons + compare.png + 2 second-round icons + compare-a2.png + dark/tinted icons + compare-a3.png to \(outDir)")
