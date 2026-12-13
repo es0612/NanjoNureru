@@ -9,8 +9,8 @@ enum AppInfo {
             ?? ""
     }
 
-    /// ポリシーのページ。置き場所が決まるまでは nil で、リンクを出さない。
-    static let privacyPolicyURL: URL? = nil
+    /// ポリシーのページ（GitHub Pages。2026-12-13 に公開）。nil にすると、タイトル画面のリンクは出ない。
+    static let privacyPolicyURL: URL? = URL(string: "https://es0612.github.io/NanjoNureru/privacy-policy.html")
 
     /// 共有画像に入れる帰り道。ストアの URL は公開まで決まらないので、名前で探してもらう。
     static var storeHint: String { "App Store で「\(displayName)」を検索" }

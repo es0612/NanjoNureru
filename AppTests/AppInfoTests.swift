@@ -12,6 +12,13 @@ struct AppInfoTests {
         #expect(AppInfo.displayName != "RoomPaint")
     }
 
+    /// ポリシーのページは https で、公開したページ（privacy-policy.html）を指す。
+    @Test func privacyPolicyURLPointsAtThePublishedPage() throws {
+        let url = try #require(AppInfo.privacyPolicyURL)
+        #expect(url.scheme == "https")
+        #expect(url.lastPathComponent == "privacy-policy.html")
+    }
+
     /// 帰り道の 1 行は名前を含み、URL を含まない（公開まで URL は決まらない）。
     @Test func storeHintContainsNameAndNoURL() {
         #expect(AppInfo.storeHint.contains(AppInfo.displayName))
