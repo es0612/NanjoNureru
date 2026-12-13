@@ -171,7 +171,7 @@
     - 出典（2026-12-14 に `curl` で取り、原文を読んだ）: Xcode の説明「Configuring your app icon using an asset catalog」（https://developer.apple.com/documentation/xcode/configuring-your-app-icon ）は、暗い用は背景を透明に、色付き用はグレースケールで渡すと書く。作らない場合は、iOS が自動で作る形も選べる。HIG「App icons」（https://developer.apple.com/design/human-interface-guidelines/app-icons ）も、作らない表示は自動で作ると書く。HIG には「Color backgrounds generally offer the greatest contrast in dark icons」ともあり、Xcode の説明（背景は透明）と向きが違って読める。アセットカタログの手順を書いているのは Xcode の説明なので、そちらに合わせた
     - 作ったもの: `AppIcon-dark.png`（1024・透明あり。形と位置は明るい用と同じで、畳のへりだけ明るい緑 0x5E9E6C にした。暗い地に沈むため）／`AppIcon-tinted.png`（1024・グレースケール・透明なし。ペンキ 1.0・畳の表 0.55・へり 0.30・背景は黒。色をそのままグレーにすると主役のペンキが畳より暗くなるので、部品ごとに濃さを決めた）。描くコードは `store/icon/draw.swift`（3 周目）
     - 確かめたこと: 直す前は、両方のビルドで `assetutil --info` の `UIAppearanceDark`・`ISAppearanceTintable` が 0 件。直した後は、Simulator 向け・実機向けの両方に 2 つとも出る。明るい用は、描き直しても `AppIcon.png` と同じ中身（`cmp`）で、透明なしのまま。`make sim-smoke` は OK、`make test-app` は 31 本が通った、`make build` は成功
-    - 未確認: ホーム画面での見え方（Simulator で 1 回試したが撮れなかった。実機はまだ）／色付き用の背景を黒にしたこと（読んだ原文に、透明か黒かの記述が無い）／iOS 26 の clear 表示での見え方／透明つきの画像を含むビルドが、アップロード時の検査を通るか／見比べの絵（`compare-a3.png`）は目安で、iOS の実際の処理とは違う
+    - 未確認: ホーム画面での見え方（Simulator で 1 回試したが撮れなかった。実機はまだ）／色付き用の背景を黒にしたこと（読んだ原文に、透明か黒かの記述が無い）／iOS 26 の clear 表示での見え方／透明つきの画像を含むビルドが、アップロード時の検査を通るか／見比べの絵（`compare-a3.png`）は目安で、iOS の実際の処理とは違う／オーナーの iPhone の OS で、足した 2 枚が実際に使われるか（HIG には、ビットマップを渡すとシステムが前景と背景を分けて暗い用・色付き用に合わせる、ともある）
     - 次に聞くこと: 見比べつきで「この見た目で進む／外して、iOS の自動生成に任せる」
   - _Requirements: 2.4_
 
