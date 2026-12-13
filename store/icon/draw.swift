@@ -2,6 +2,7 @@
 // 使い方: swift store/icon/draw.swift <出力フォルダ>
 // 出るもの: a-tatami.png / b-corner.png / c-timer.png（1024×1024・透明なし）と、
 //           compare.png（180・60・29pt 相当を並べた見比べ用。角は iOS と同じ丸みで切る）
+//           2 周目（A が選ばれた後）: a2-orange.png / a2-pink.png と compare-a2.png
 import AppKit
 import CoreGraphics
 import Foundation
@@ -62,6 +63,24 @@ func drawA() -> CGImage {
     return ctx.makeImage()!
 }
 
+// A の 2 周目: 畳を少し大きく、縦長に。ペンキの色だけを変えて比べる。
+// オレンジは 1 周目と同じ色。ピンクは、ゲームの中で最初に出るペンキと同じ色（SplatResources の 1 色目）。
+func drawA2(paint: UInt32) -> CGImage {
+    let ctx = makeContext(Int(S))
+    ctx.setFillColor(rgb(0xFFF1CC)); ctx.fill(CGRect(x: 0, y: 0, width: S, height: S))
+    ctx.saveGState()
+    ctx.translateBy(x: S / 2, y: S / 2); ctx.rotate(by: -0.14); ctx.translateBy(x: -S / 2, y: -S / 2)
+    ctx.setFillColor(rgb(0x2F5D3A))   // 畳のへり
+    ctx.addPath(CGPath(roundedRect: CGRect(x: 252, y: 102, width: 520, height: 820), cornerWidth: 32, cornerHeight: 32, transform: nil)); ctx.fillPath()
+    ctx.setFillColor(rgb(0xC4CC72))   // 畳の表
+    ctx.fill(CGRect(x: 322, y: 102, width: 380, height: 820))
+    ctx.restoreGState()
+    ctx.setFillColor(rgb(paint))      // ペンキ
+    ctx.addPath(blob(center: CGPoint(x: 590, y: 420), radius: 245, wobble: splat)); ctx.fillPath()
+    circle(ctx, 290, 270, 54); circle(ctx, 850, 660, 42); circle(ctx, 400, 160, 28)
+    return ctx.makeImage()!
+}
+
 // B: 部屋の角（床と 2 枚の壁を、枠なしで画面いっぱいに。床にペンキ）
 func drawB() -> CGImage {
     let ctx = makeContext(Int(S))
@@ -94,27 +113,35 @@ let icons: [(String, String, CGImage)] = [("a-tatami", "A 畳にペンキ", draw
 for (file, _, image) in icons { save(image, file + ".png") }
 
 // 見比べ用: 行 = 候補、列 = 180 / 60 / 29（どれも 2 倍で描く）。左半分は明るい地、右半分は暗い地。
-let sizes: [CGFloat] = [180, 60, 29]
-let rowH: CGFloat = 420, W: CGFloat = 1500
-let sheet = CGContext(data: nil, width: Int(W), height: Int(rowH) * icons.count, bitsPerComponent: 8, bytesPerRow: 0,
-                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-sheet.interpolationQuality = .high
-for (row, icon) in icons.enumerated() {
-    let y0 = CGFloat(icons.count - 1 - row) * rowH
-    for (half, bg) in [(0, UInt32(0xF2F2F7)), (1, UInt32(0x1C1C1E))] {
-        let x0 = CGFloat(half) * W / 2
-        sheet.setFillColor(rgb(bg)); sheet.fill(CGRect(x: x0, y: y0, width: W / 2, height: rowH))
-        var x = x0 + 40
-        for s in sizes {
-            let d = s * 2
-            let rect = CGRect(x: x, y: y0 + (rowH - d) / 2, width: d, height: d)
-            sheet.saveGState()
-            sheet.addPath(CGPath(roundedRect: rect, cornerWidth: d * 0.2237, cornerHeight: d * 0.2237, transform: nil)); sheet.clip()
-            sheet.draw(icon.2, in: rect)
-            sheet.restoreGState()
-            x += d + 40
+func saveSheet(_ icons: [CGImage], _ name: String) {
+    let sizes: [CGFloat] = [180, 60, 29]
+    let rowH: CGFloat = 420, W: CGFloat = 1500
+    let sheet = CGContext(data: nil, width: Int(W), height: Int(rowH) * icons.count, bitsPerComponent: 8, bytesPerRow: 0,
+                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    sheet.interpolationQuality = .high
+    for (row, icon) in icons.enumerated() {
+        let y0 = CGFloat(icons.count - 1 - row) * rowH
+        for (half, bg) in [(0, UInt32(0xF2F2F7)), (1, UInt32(0x1C1C1E))] {
+            let x0 = CGFloat(half) * W / 2
+            sheet.setFillColor(rgb(bg)); sheet.fill(CGRect(x: x0, y: y0, width: W / 2, height: rowH))
+            var x = x0 + 40
+            for s in sizes {
+                let d = s * 2
+                let rect = CGRect(x: x, y: y0 + (rowH - d) / 2, width: d, height: d)
+                sheet.saveGState()
+                sheet.addPath(CGPath(roundedRect: rect, cornerWidth: d * 0.2237, cornerHeight: d * 0.2237, transform: nil)); sheet.clip()
+                sheet.draw(icon, in: rect)
+                sheet.restoreGState()
+                x += d + 40
+            }
         }
     }
+    save(sheet.makeImage()!, name)
 }
-save(sheet.makeImage()!, "compare.png")
-print("wrote \(icons.count) icons + compare.png to \(outDir)")
+saveSheet(icons.map { $0.2 }, "compare.png")
+
+// 2 周目: 上から、1 周目の A・オレンジ・ピンク
+let a2Orange = drawA2(paint: 0xFF7A1A), a2Pink = drawA2(paint: 0xFF338C)
+save(a2Orange, "a2-orange.png"); save(a2Pink, "a2-pink.png")
+saveSheet([icons[0].2, a2Orange, a2Pink], "compare-a2.png")
+print("wrote \(icons.count) icons + compare.png + 2 second-round icons + compare-a2.png to \(outDir)")

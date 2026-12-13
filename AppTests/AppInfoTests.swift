@@ -7,6 +7,11 @@ struct AppInfoTests {
         #expect(!AppInfo.displayName.isEmpty)
     }
 
+    /// 仮の名前のままになっていない（名前そのものは project.yml の表示名の 1 か所で決める）。
+    @Test func displayNameIsNotThePlaceholder() {
+        #expect(AppInfo.displayName != "RoomPaint")
+    }
+
     /// 帰り道の 1 行は名前を含み、URL を含まない（公開まで URL は決まらない）。
     @Test func storeHintContainsNameAndNoURL() {
         #expect(AppInfo.storeHint.contains(AppInfo.displayName))

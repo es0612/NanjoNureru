@@ -23,7 +23,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.asapapalab.RoomPaint
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: "RoomPaint"
+        INFOPLIST_KEY_CFBundleDisplayName: "なん畳ぬれる？"
         INFOPLIST_KEY_NSCameraUsageDescription: "部屋を塗るためにカメラを使います"
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "撮った画像を写真に保存するために使います"
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
