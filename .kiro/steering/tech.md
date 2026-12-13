@@ -13,7 +13,7 @@ make test-core    # PaintCore のテスト（Mac）
 make test-app     # アプリのテスト（このリポ専用の Simulator「RoomPaint Smoke」）
 make build        # 実機向けビルド（端末は不要）
 make sim-smoke    # 専用の Simulator で起動して 10 秒生きているか（実機に渡す前に毎回）
-make sim-share    # Simulator で、共有シートの「画像を保存」を 2 回続けて押し、写真に 2 枚増えたかを数える
+make sim-ui       # Simulator で画面を押して確かめる（共有の「画像を保存」を 2 回・安全の一言。2〜3 分）
 make device-install                  # ペアリング済みの iPhone に入れる
 make device-log                      # ロック解除を待って起動し、build/device.log にログを残す（裏で走らせる）
 make device-log ARGS="autoFire"      # 置きっぱなしの自動連射で 3 周（Debug のみ）

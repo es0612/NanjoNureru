@@ -1,7 +1,7 @@
 import XCTest
 
 /// 共有シートの「画像を保存」を 2 回続けて押し、2 回とも共有のプレビューに戻れることを確かめる。
-/// 写真アプリに入った枚数は、外（scripts/sim-share.sh）で数える。
+/// 写真アプリに入った枚数は、外（scripts/sim-ui.sh）で数える。
 final class ShareSaveUITests: XCTestCase {
     @MainActor
     func testSaveImageTwice() throws {

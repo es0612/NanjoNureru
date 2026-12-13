@@ -46,7 +46,10 @@ struct ShareImageTests {
         let with = ShareImage.compose(
             photo: photo, areaText: "2.35 m² 塗った", subText: "約 1.5 畳ぶん", title: "なまえ", hint: "App Store で「なまえ」を検索"
         )
-        let without = ShareImage.compose(photo: photo, areaText: "2.35 m² 塗った", subText: nil, title: "", hint: nil)
+        // 畳の行と名前は同じにして、帰り道の行だけを変える（帰り道が描かれなくなったら同じ画像になる）。
+        let without = ShareImage.compose(
+            photo: photo, areaText: "2.35 m² 塗った", subText: "約 1.5 畳ぶん", title: "なまえ", hint: nil
+        )
         #expect(with.pngData() != without.pngData())
     }
 

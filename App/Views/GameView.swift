@@ -94,12 +94,19 @@ extension GameView {
 
 #if DEBUG
 extension GameView {
-    /// 画面の確認用: Simulator では AR が動かないので、起動の合図で結果画面（debugResult）や
-    /// 共有のプレビュー（debugShare）まで進める。debugZero を足すと、1 発も当てずに終わる。
+    /// 起動の合図は、起動して最初のゲーム画面にだけ効かせる（タイトルへ戻って始め直した 2 周目は素のまま）。
+    private static var debugArgumentsApplied = false
+
+    /// 画面の確認用: Simulator では AR が動かないので、起動の合図でスタートの前（debugReady）・
+    /// 結果画面（debugResult）・共有のプレビュー（debugShare）まで進める。
+    /// debugZero を足すと、1 発も当てずに終わる。
     private func applyDebugArguments() {
+        guard !Self.debugArgumentsApplied else { return }
+        Self.debugArgumentsApplied = true
         let args = ProcessInfo.processInfo.arguments
-        guard args.contains("debugResult") || args.contains("debugShare") else { return }
+        guard args.contains("debugReady") || args.contains("debugResult") || args.contains("debugShare") else { return }
         model.surfacesChanged(planeCount: 1)
+        guard !args.contains("debugReady") else { return }
         model.start()
         for i in 0 ..< (args.contains("debugZero") ? 0 : 40) {
             model.registerHit(center: [Float(i % 8) * 0.2, 0, Float(i / 8) * 0.2], normal: [0, 1, 0], size: 0.24)

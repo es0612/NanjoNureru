@@ -128,8 +128,8 @@ graph LR
 | 3.1 | `App/Resources/PrivacyInfo.xcprivacy` | ビルドした `.app` の中にファイルがある |
 | 3.2〜3.3 | `TitleView` のリンク（`AppInfo.privacyPolicyURL`） | Simulator の画面を撮る |
 | 3.4〜3.6 | ポリシーの本文（置き場所はオーナーが選ぶ） | 本文の 3 文を、コードの動きと 1 行ずつ照らす |
-| 4.1〜4.4 | `project.yml` の 2 つのキー | ビルドした Info.plist を `plutil -p` で読む。保存は `make sim-share`（Simulator で 2 回続けて押す画面テスト）と、実機のチェック表 |
-| 5.1〜5.3 | `ScanOverlay` の 1 行 | Simulator の画面を撮る（スキャン中・スタート前） |
+| 4.1〜4.4 | `project.yml` の 2 つのキー | ビルドした Info.plist を `plutil -p` で読む。保存は `make sim-ui`（Simulator で 2 回続けて押す画面テスト）と、実機のチェック表 |
+| 5.1〜5.3 | `ScanOverlay` の 1 行 | Simulator の画面テスト（`make sim-ui`）: スタート前に出る・始めたら消える・2 周目も出る |
 | 6.1〜6.5 | `PaintCore.Tatami`、`ResultView`、`ShareImage` | `TatamiTests`、`ShareImageTests` |
 | 7.1〜7.3 | `ShareImage.compose` の帯 | `ShareImageTests`（大きさ・帯） |
 | 8.1〜8.3 | `MetricsLog`、`[RP]` の新しい欄、`scripts/test_judge_log.py` | テスト＋実機のログ 1 本 |
@@ -214,6 +214,8 @@ final class MetricsLog {
 - `[RP]` に足す欄: `leftMB`（`task_vm_info` の `limit_bytes_remaining`）、`gfxMB`（`ledger_tag_graphics_footprint`）。どちらも SDK のヘッダーで名前を確認した（2026-12-13）。`gfxMB` が画面の描画に使うメモリを全部含むかは未確認
 - Simulator では 2 つとも 0 のまま出る（2026-12-13 に確認）。実機で値が入るかは未確認（Task 8.3 で最初のログを読んで確かめる）。判定スクリプトは、この 2 つを合否に使わず INFO として出し、全部 0 のときは「値が取れていない」と出す
 - 実装で変えた点（2026-12-13）: `now` の既定値は今の時刻。開けたファイルを `fileURL` で読める（開けなければ nil）。同じ秒の 3 本目は `-3`。ログ以外のファイルは消さない
+- アプリの中では `MetricsLog.shared` の 1 つだけを使う。ゲーム画面とそのコントローラーは「あそぶ」のたびに作り直されるので、画面ごとに持つと 1 回の起動で何本もできるため（Simulator で、ゲーム画面を 2 度作る流れを 2 回起動して 2 本と確認）
+- 今開いた 1 本は、古いファイルを消すときの候補から外す。端末の時計が戻ると、名前の上では古く見えて消されるため（テストで、時計を 1 日戻した後の起動を 3 回続けて確認）。時計が戻った後は、戻る前のファイルが名前の上で新しいまま残り、戻った後のファイルから先に消える（そのまま）
 - 製品向けの設定（Release）でビルドしたアプリに `MetricsLog` の型と `leftMB` の行が入っていないことを、`strings` で確かめた（Debug は 49 件と 1 件、Release は 0 件と 0 件。2026-12-13）
 - 製品のビルドには入らない（`#if DEBUG`）。Debug でも保存するのは数字だけで、画像は含めない
 
@@ -226,7 +228,7 @@ final class MetricsLog {
 
 この書き方で生成された Info.plist に 2 つとも入ることを、Simulator 向けのビルドを `plutil -p` で読んで確かめた（2026-12-13。暗号化の申告は false と出る）。
 
-写真保存の説明文が無いときの今の iOS の動き（選択肢が出ない／落ちる）は未確認。説明文を足した後の動きは、Simulator（iOS 26.x・日本語）で確かめた（2026-12-13、`make sim-share` を 2 周）: 1 回目に許可の画面が出て、説明文「撮った画像を写真に保存するために使います」が載る。2 回続けて保存でき、写真は 8 → 10 枚に増え、2 回ともプレビューに戻った。実機では未確認（Task 8.2 のチェック表）。
+写真保存の説明文が無いときの今の iOS の動き（選択肢が出ない／落ちる）は未確認。説明文を足した後の動きは、Simulator（iOS 26.x・日本語）で確かめた（2026-12-13、`make sim-ui` を 2 周）: 1 回目に許可の画面が出て、説明文「撮った画像を写真に保存するために使います」が載る。2 回続けて保存でき、写真は 8 → 10 枚に増え、2 回ともプレビューに戻った。実機では未確認（Task 8.2 のチェック表）。
 
 #### PrivacyInfo.xcprivacy
 - 置き場所: `App/Resources/PrivacyInfo.xcprivacy`
@@ -236,7 +238,8 @@ final class MetricsLog {
 #### Makefile・.device
 - `DEVICE` は `.device` から読む。`.device` は `.gitignore` に入れる
 - `device-install`・`device-log`・`device-pull` の前に、`.device` が無いか空なら、作り方（`xcrun devicectl list devices` で見て、1 行で書く）を出して止まる（手順は終了コード 1、`make` は 2 を返す。2026-12-13 に、無い・空・有るの 3 通りで確認）
-- 足すコマンド: `make sim-share`（共有シートの「画像を保存」を 2 回押す画面テスト。ふだんのテストとは別の scheme `RoomPaintUITests`。2026-12-13 に追加）
+- 足すコマンド: `make sim-ui`（Simulator で画面を押すテスト 3 本: 共有シートの「画像を保存」を 2 回／安全の一言がスタートの前に出て、始めたら消える／2 周目にも出る。ふだんのテストとは別の scheme `RoomPaintUITests`。2026-12-13 に追加）
+- 実機向けのビルド（`make build`）は通る（2026-12-13。申告ファイルと 2 つのキーが入り、署名も付く）。実機では動かしていない
 - 足すコマンド: `make device-pull`（実機での取り出しは未確認。Simulator の中にできたログを同じ置き場所に置き、判定コマンドに通せることは確認した。2026-12-13。`Documents/rp-logs/` を `build/rp-logs/` に取り出す。`devicectl device copy from --domain-type appDataContainer` を使う）
 - 最初のコミット（82a0fc3）に残る端末 ID は、この設計では触らない。初めて push する前に、履歴から消すかをオーナーに選択式で聞く
 
@@ -297,7 +300,7 @@ final class MetricsLog {
 - `Makefile`: `.device` が無いとき止まる → 書いた後は進む、の 2 回を続けて確かめる
 
 ### Simulator での確認（Claude）
-- タイトルのリンク、スキャン画面の 1 行、結果画面の畳を画面に撮る。合図: `debugTitle`（タイトル）／`forceGame`（スキャン）／`forceGame debugResult`（結果。`debugZero` を足すと 0m²）／`forceGame debugShare`（共有のプレビュー）。起動から 12 秒以上待って撮る（6 秒では起動画面の白が写った。2026-12-13）
+- タイトルのリンク、スキャン画面の 1 行、結果画面の畳を画面に撮る。合図: `debugTitle`（タイトル）／`forceGame`（スキャン）／`forceGame debugReady`（スタートの前）／`forceGame debugResult`（結果。`debugZero` を足すと 0m²）／`forceGame debugShare`（共有のプレビュー）。合図が効くのは、起動して最初のゲーム画面だけ（2 周目は素のまま）。`debug…` の合図は Debug のビルドだけで効く（製品向けのビルドを `debugTitle` つきで起動し、「この端末では遊べません」が出ることを確認）。起動から 12 秒以上待って撮る（6 秒では起動画面の白が写った。2026-12-13）
 - `make sim-smoke` を、実機に渡す前に毎回
 
 ### 実機での確認（オーナー・1 枚のチェック表）

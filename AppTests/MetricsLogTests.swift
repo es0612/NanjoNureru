@@ -68,6 +68,23 @@ struct MetricsLogTests {
         #expect(logNames(in: dir) == [MetricsLog.fileName(for: start, suffix: 2)])
     }
 
+    /// 端末の時計が戻っても、今開いた 1 本は消さず、書き込める。その後の起動でも同じ。
+    @Test func clockMovedBackKeepsTheCurrentFile() throws {
+        let dir = tempDirectory()
+        for launch in 0 ..< 10 {
+            _ = MetricsLog(directory: dir, now: start.addingTimeInterval(Double(launch) * 3600))
+        }
+        for launch in 0 ..< 3 {
+            let past = start.addingTimeInterval(-86400 + Double(launch) * 3600)
+            let log = MetricsLog(directory: dir, now: past)
+            log.write("after clock change \(launch)")
+            let url = try #require(log.fileURL)
+            #expect(FileManager.default.fileExists(atPath: url.path), "時計を戻した後の起動 \(launch + 1) 回目")
+            #expect(try String(contentsOf: url, encoding: .utf8) == "after clock change \(launch)\n")
+            #expect(logNames(in: dir).count == 10)
+        }
+    }
+
     /// ログ以外のファイルは消さない。
     @Test func leavesOtherFilesAlone() throws {
         let dir = tempDirectory()

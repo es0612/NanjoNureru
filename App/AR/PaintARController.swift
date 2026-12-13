@@ -34,11 +34,6 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var autoLap = 1
     private var shots = 0
     private var misses = 0
-    /// 計測の行を端末の中にも残す（Documents/rp-logs/。Mac からは make device-pull で取り出す）。
-    private let metricsLog = MetricsLog(
-        directory: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("rp-logs")
-    )
     #endif
 
     init(model: GameModel) {
@@ -284,7 +279,8 @@ final class PaintARController: NSObject, ARSessionDelegate {
     /// 計測の行を、標準出力と端末の中のファイルの両方に出す。
     private func emit(_ line: String) {
         print(line)
-        metricsLog.write(line)
+        // 端末の中にも残す（Documents/rp-logs/。Mac からは make device-pull で取り出す）。
+        MetricsLog.shared.write(line)
     }
     #endif
 }

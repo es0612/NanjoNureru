@@ -1,4 +1,4 @@
-.PHONY: generate test-core test-app build sim-smoke sim-share check-device device-install device-log device-pull judge-log
+.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log
 
 PROJECT = -project RoomPaint.xcodeproj -scheme RoomPaint
 # 端末の ID は git に入れない。未追跡のファイル .device に 1 行で書く。
@@ -25,9 +25,9 @@ build: generate
 sim-smoke: generate
 	./scripts/sim-smoke.sh
 
-# Simulator で、共有シートの「画像を保存」を 2 回続けて押し、写真に 2 枚増えたかを数える（1 分ほど）
-sim-share: generate
-	./scripts/sim-share.sh
+# Simulator で画面を押して確かめる（2〜3 分）: 共有の「画像を保存」を 2 回・安全の一言が出る／消える／2 周目も出る
+sim-ui: generate
+	./scripts/sim-ui.sh
 
 # 端末の ID が無ければ、作り方を出して止まる
 check-device:

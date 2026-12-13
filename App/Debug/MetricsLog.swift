@@ -4,8 +4,14 @@ import Foundation
 /// 計測のログ（[RP] の行）を、端末の中のファイルにも残す。Debug のビルドだけ。
 ///
 /// Mac につながずに遊んだ回や、強制終了で終わった回も、後から読めるようにする。
-/// 起動ごとに 1 本。新しい `keep` 本だけ残す。保存するのは数字の行だけで、画像は含めない。
+/// 起動ごとに 1 本（`shared`）。新しい `keep` 本だけ残す。保存するのは数字の行だけで、画像は含めない。
 final class MetricsLog {
+    /// アプリの起動 1 回につき 1 本。ゲーム画面は「あそぶ」のたびに作り直されるので、画面ごとには持たない。
+    static let shared = MetricsLog(
+        directory: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("rp-logs")
+    )
+
     /// 開けたファイル。開けなかったら nil（そのときは書き込みを何もしない）。
     let fileURL: URL?
     private let handle: FileHandle?
@@ -33,8 +39,8 @@ final class MetricsLog {
         }
         fileURL = opened?.0
         handle = opened?.1
-        guard opened != nil else { return }
-        Self.prune(directory: directory, keep: keep)
+        guard let current = opened?.0.lastPathComponent else { return }
+        Self.prune(directory: directory, keep: keep, current: current)
     }
 
     deinit { try? handle?.close() }
@@ -63,12 +69,14 @@ final class MetricsLog {
         return (parts[0] + "-" + parts[1], number)
     }
 
-    private static func prune(directory: URL, keep: Int) {
+    /// 今開いた 1 本は必ず残す（端末の時計が戻ると、名前の上では古く見えるため）。
+    private static func prune(directory: URL, keep: Int, current: String) {
         let fm = FileManager.default
         let names = (try? fm.contentsOfDirectory(atPath: directory.path)) ?? []
-        let logs = names.compactMap { name in order(of: name).map { (name, $0) } }
+        let logs = names.filter { $0 != current }
+            .compactMap { name in order(of: name).map { (name, $0) } }
             .sorted { $0.1 < $1.1 }
-        for (name, _) in logs.dropLast(max(keep, 1)) {
+        for (name, _) in logs.dropLast(max(keep, 1) - 1) {
             try? fm.removeItem(at: directory.appendingPathComponent(name))
         }
     }
