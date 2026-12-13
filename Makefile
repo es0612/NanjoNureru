@@ -1,4 +1,4 @@
-.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log
+.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log check-pages
 
 PROJECT = -project RoomPaint.xcodeproj -scheme RoomPaint
 # 端末の ID は git に入れない。未追跡のファイル .device に 1 行で書く。
@@ -59,3 +59,7 @@ device-pull: check-device
 judge-log:
 	python3 -I -B scripts/test_judge_log.py
 	python3 -I -B scripts/judge_log.py $(FLAGS) $(or $(LOG),build/device.log)
+
+# 公開するページ（docs/）に、埋めていない空き（【連絡先】など）が残っていないかを見る。残っていたら止まる
+check-pages:
+	@if grep -n '【' docs/*.html; then echo "PAGES FAIL: 上の空きを埋めてから公開する"; exit 1; else echo "PAGES OK"; fi
