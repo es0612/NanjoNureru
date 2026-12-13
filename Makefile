@@ -60,6 +60,13 @@ judge-log:
 	python3 -I -B scripts/test_judge_log.py
 	python3 -I -B scripts/judge_log.py $(FLAGS) $(or $(LOG),build/device.log)
 
-# 公開するページ（docs/）に、埋めていない空き（【連絡先】など）が残っていないかを見る。残っていたら止まる
+# 公開するページ（docs/）に、埋めていない空き（【連絡先】など）が残っていないか、
+# 公開中の枝（origin/gh-pages）と同じ中身かを見る。違っていたら止まる（読むだけで、何も変えない）
 check-pages:
-	@if grep -n '【' docs/*.html; then echo "PAGES FAIL: 上の空きを埋めてから公開する"; exit 1; else echo "PAGES OK"; fi
+	@if grep -n '【' docs/*.html; then echo "PAGES FAIL: 上の空きを埋めてから公開する"; exit 1; fi
+	@if git rev-parse -q --verify origin/gh-pages >/dev/null; then \
+		for f in index.html privacy-policy.html icon.png; do \
+			git show origin/gh-pages:$$f | cmp -s - docs/$$f || { echo "PAGES FAIL: docs/$$f が、公開中の枝（origin/gh-pages）と違う。docs を直したら枝にもコピーする"; exit 1; }; \
+		done; \
+	fi
+	@echo "PAGES OK"

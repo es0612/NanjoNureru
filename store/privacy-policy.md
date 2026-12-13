@@ -54,7 +54,7 @@
 
 | 本文 | コードの動き | 確かめ方 |
 |---|---|---|
-| カメラの映像は端末の外に送らない・保存しない | アプリのソースに通信の呼び出しが無い。外のライブラリは使っていない（自前の `PaintCore` だけ） | `grep -rn "URLSession\|http" App Packages` が 0 件。`project.yml` の packages |
+| カメラの映像は端末の外に送らない・保存しない | アプリのソースに通信の呼び出しが無い。外のライブラリは使っていない（自前の `PaintCore` だけ） | 通信の呼び出し（`grep -rn 'URLSession\|URLRequest\|NWConnection\|WKWebView\|import Network' App Packages` ）が 0 件。`http` が出るのは `AppInfo.swift` のポリシーの URL の 1 行だけで、これは利用者がリンクを押したときに Safari で開く（アプリ自身は通信しない）。2026-12-13 に流し直した。`project.yml` の packages |
 | 保存するのは自己ベストと遊んだ回数だけ | `BestScoreStore` が `UserDefaults` の `bestArea`・`playCount` に書く。ほかに `UserDefaults` を使う所は無い | `grep -rn UserDefaults App Packages` |
 | 画像が外に出るのは、利用者が共有か保存を選んだときだけ | 「撮る」で作った画像はメモリの上だけ。`ShareLink`（iOS の共有シート）に渡す | `App/Share/SharePreview.swift`・`GameView.shoot()` |
 | 写真に追加する許可を求める | `NSPhotoLibraryAddUsageDescription`。Simulator で、1 回目の保存のときに許可の画面が出ることを確認 | `make sim-ui` |
