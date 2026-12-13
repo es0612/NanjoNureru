@@ -49,8 +49,10 @@ device-log: check-device
 # 端末の中に残したログ（Documents/rp-logs/。Debug のビルドだけ）を build/rp-logs/ に取り出す
 device-pull: check-device
 	mkdir -p build/rp-logs
-	xcrun devicectl device copy from --device $(DEVICE) --domain-type appDataContainer \
-		--domain-identifier com.asapapalab.RoomPaint --source Documents/rp-logs --destination build/rp-logs
+	@xcrun devicectl device copy from --device $(DEVICE) --domain-type appDataContainer \
+		--domain-identifier com.asapapalab.RoomPaint --source Documents/rp-logs --destination build/rp-logs \
+		|| { echo "取り出せませんでした。計測つきのビルド（Debug）を iPhone で 1 回も開いていないと、ログのフォルダがまだありません。"; \
+		     echo "iPhone がつながっていて、ロックが解除されているかも確かめてください。"; exit 1; }
 	@echo "新しい順に 3 本（判定は make judge-log LOG=<ファイル>）:"; ls -t build/rp-logs/*.log 2>/dev/null | head -3
 
 # 実機のログを設計 §7 の物差しで判定する（置きっぱなしの自動連射なら FLAGS=--stationary）
