@@ -41,15 +41,15 @@
 ## 確かめたこと（2026-12-14）
 
 - 画面で使っている絵（SF Symbols）は 3 つ: `plus.circle`（照準）・`camera.fill`・`camera.metering.unknown`（`grep -rhoE 'systemName: *"[^"]+"' App`）
-- 画面の文字に、銃・弾・武器・敵・倒す、に当たる語は無い（`grep`）。あるのは、ボタンの「長押しで発射」
+- 画面の文字に、銃・弾・武器・敵・倒す、に当たる語は無い（`grep`）。ボタンの文言は「長押しでぬる」（2026-12-14 に「長押しで発射」から替えた。画面テスト `FireButtonLabelUITests` で確かめている）
 - 遊んでいる最中の画面: `store/age-rating/play-sim.png`（Simulator。カメラの映像とペンキは写っていない。残り時間・面積・照準の丸・丸いボタンだけ）
 - 未確認: 実機の画面（カメラの映像の上に、ペンキのしぶきが出る）。しぶきの形は丸いかたまりで、銃や武器の形のものは足していない（コードを読んだだけ）
 
 ## 迷う所
 
-- 「Cartoon or Fantasy Violence」の定義は「Physical conflict or harm of an exaggerated or fantastical nature」。このアプリには争いも害も無いので「なし」とした。ただ、照準を合わせて「発射」する遊びなので、審査で「Infrequent」と見られる恐れは残る。そのときの区分は 9+（ページの 9+ の定義に「Infrequent cartoon or fantasy violence」がある）
+- 「Cartoon or Fantasy Violence」の定義は「Physical conflict or harm of an exaggerated or fantastical nature」。このアプリには争いも害も無いので「なし」とした。ただ、照準を合わせてペンキを飛ばす遊びなので、審査で「Infrequent」と見られる恐れは残る。そのときの区分は 9+（ページの 9+ の定義に「Infrequent cartoon or fantasy violence」がある）
 - 「Guns or Other Weapons」の定義は「References to or depictions of guns, weapons, or objects that may cause bodily harm」。画面に銃や武器は無いので「なし」とした
-- ボタンの「長押しで発射」を「長押しでぬる」に替えると、撃つことを思わせる言葉が画面から無くなる（替えるかは、オーナーに聞く）
+- ボタンの文言は、オーナーが「長押しでぬる」に替えると選んだ（2026-12-14）。撃つことを思わせる言葉は、画面から無くなった
 
 ## 地域ごとの区分
 

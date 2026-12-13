@@ -34,7 +34,7 @@ struct HUDView: View {
                 Circle()
                     .fill(model.isFiring ? Color.pink : Color.orange)
                     .frame(width: 96, height: 96)
-                    .overlay(Text("長押しで発射").font(.caption.bold()).foregroundStyle(.white))
+                    .overlay(Text("長押しでぬる").font(.caption.bold()).foregroundStyle(.white))
                     .shadow(radius: 4)
                     .gesture(
                         DragGesture(minimumDistance: 0)
