@@ -1,6 +1,6 @@
 #!/bin/bash
 # Simulator に入れて、合図なし・forceGame・noSplatsAfterFirstLap（計測用）で起動し、10 秒後も生きているかを見る。
-# その後に autoFire と wallProbe で起動し、ゲーム画面まで進んで計測の行が出るかを見る。
+# その後に autoFire・wallProbe・memDetail で起動し、ゲーム画面まで進んで計測の行が出るかを見る。
 set -u
 BUNDLE=com.asapapalab.RoomPaint
 DD=${DERIVED_DATA:-build/sim}
@@ -38,6 +38,16 @@ if cat "$LOGS"/rp-*.log 2>/dev/null | grep -q "\[RPW\] stage=0 "; then
   echo "SMOKE OK [wallProbe: 最初の段の行が出た]"
 else
   echo "SMOKE FAIL: wallProbe の最初の段の行が出ていない"; exit 1
+fi
+# メモリの内訳つきの起動（memDetail）で、内訳の行が出て、読み取りスクリプトが読めるか。
+xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null
+rm -f "$LOGS"/rp-*.log
+xcrun simctl launch "$SIM" "$BUNDLE" forceGame memDetail >/dev/null || { echo "SMOKE FAIL: launch [memDetail]"; exit 1; }
+sleep 10
+if cat "$LOGS"/rp-*.log 2>/dev/null | python3 -I -B scripts/mem_detail.py /dev/stdin >/dev/null; then
+  echo "SMOKE OK [memDetail: 内訳の行が出て、読めた]"
+else
+  echo "SMOKE FAIL: memDetail の内訳の行が出ていない、または読めない"; exit 1
 fi
 xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null
 echo "SMOKE OK"

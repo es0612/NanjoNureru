@@ -1,4 +1,4 @@
-.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log replay-hits probe-log check-pages
+.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log replay-hits probe-log mem-log check-pages
 
 PROJECT = -project RoomPaint.xcodeproj -scheme RoomPaint
 # 端末の ID は git に入れない。未追跡のファイル .device に 1 行で書く。
@@ -69,6 +69,11 @@ replay-hits:
 probe-log:
 	python3 -I -B scripts/test_wall_probe.py
 	python3 -I -B scripts/wall_probe.py $(or $(LOG),build/device.log)
+
+# メモリの内訳つきのログ（make device-log ARGS="memDetail"）を読み、増えた分が何のメモリかを出す。
+mem-log:
+	python3 -I -B scripts/test_mem_detail.py
+	python3 -I -B scripts/mem_detail.py $(or $(LOG),build/device.log)
 
 # 公開するページ（docs/）に、埋めていない空き（【連絡先】など）が残っていないか、
 # 公開中の枝（origin/gh-pages）と同じ中身かを見る。違っていたら止まる（読むだけで、何も変えない）

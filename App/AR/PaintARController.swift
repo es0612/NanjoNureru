@@ -47,6 +47,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private let probeWall = Entity()
     private var probeBase = SIMD3<Float>.zero
     private var probeRight = SIMD3<Float>(1, 0, 0)
+    /// 計測用: 起動の合図 memDetail で、1 秒ごとに、メモリの内訳と AR の状態を [RPM] の行に出す（MemoryDetail）。
+    private let memDetail = ProcessInfo.processInfo.arguments.contains("memDetail")
+    private weak var coachingView: ARCoachingOverlayView?
     /// 着弾 1 発ごとの記録（[RPH] の行）。1 秒ぶんをためて、計測の行と一緒に出す。
     private var hitLines: [String] = []
     #endif
@@ -75,6 +78,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
         #if DEBUG
         // 作りものの壁の計測では、案内の重ね表示を出さない（立てかけたままだと、ずっと出続けるため）。
         if wallProbe { coaching.activatesAutomatically = false }
+        coachingView = coaching
         #endif
         coaching.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(coaching)
@@ -372,6 +376,22 @@ final class PaintARController: NSObject, ARSessionDelegate {
             wallProbe ? probeWall.children.count : splatRoot.children.count,
             leftMB, gfxMB, model.area.surfaceCount
         ))
+        if memDetail {
+            // フレームは持ち続けない（この中で読むだけ）。
+            let frame = arView?.session.currentFrame
+            let track = frame.map { MemoryDetail.name(of: $0.camera.trackingState) } ?? "none"
+            let planes = planeIDs.count
+            let anchors = frame?.anchors.count ?? 0
+            let features = frame?.rawFeaturePoints?.points.count ?? 0
+            let coaching = coachingView?.isActive ?? false
+            // 数えるのは別のスレッドで（画面を止めない）。行は、数え終わってから出す。
+            MemoryDetail.queue.async { [weak self] in
+                let line = MemoryDetail.logLine(
+                    track: track, planes: planes, anchors: anchors, features: features, coaching: coaching
+                )
+                DispatchQueue.main.async { self?.emit(line) }
+            }
+        }
         frameCount = 0
         fpsWindow = 0
         #endif
