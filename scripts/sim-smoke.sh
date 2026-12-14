@@ -1,5 +1,6 @@
 #!/bin/bash
 # Simulator に入れて、合図なしと forceGame の 2 回起動し、10 秒後も生きているかを見る。
+# その後に autoFire で起動し、ゲーム画面まで進んで計測の行が出るかを見る。
 set -u
 BUNDLE=com.asapapalab.RoomPaint
 DD=${DERIVED_DATA:-build/sim}
@@ -16,5 +17,17 @@ for ARGS in "" "forceGame"; do
     echo "SMOKE FAIL: not running after 10s [${ARGS:-default}]"; exit 1
   fi
 done
+# 実機の置きっぱなしの確認と同じ起動（autoFire だけ）で、タイトルで止まらず、計測の行が出るか。
+# AR は Simulator で動かないので、撃つ所までは見られない。ゲーム画面まで進んだことだけを見る。
+xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null
+LOGS="$(xcrun simctl get_app_container "$SIM" "$BUNDLE" data)/Documents/rp-logs"
+rm -f "$LOGS"/rp-*.log
+xcrun simctl launch "$SIM" "$BUNDLE" autoFire >/dev/null || { echo "SMOKE FAIL: launch [autoFire]"; exit 1; }
+sleep 10
+if cat "$LOGS"/rp-*.log 2>/dev/null | grep -q "\[RP\] fps="; then
+  echo "SMOKE OK [autoFire: 計測の行が出た]"
+else
+  echo "SMOKE FAIL: autoFire でゲーム画面まで進んでいない（計測の行が出ていない）"; exit 1
+fi
 xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null
 echo "SMOKE OK"

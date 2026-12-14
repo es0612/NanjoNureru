@@ -12,12 +12,12 @@ make generate     # project.yml から RoomPaint.xcodeproj を作る
 make test-core    # PaintCore のテスト（Mac）
 make test-app     # アプリのテスト（このリポ専用の Simulator「RoomPaint Smoke」）
 make build        # 実機向けビルド（端末は不要）
-make sim-smoke    # 専用の Simulator で起動して 10 秒生きているか（実機に渡す前に毎回）
+make sim-smoke    # 専用の Simulator で起動して 10 秒生きているか。autoFire の起動でゲーム画面まで進むかも見る（実機に渡す前に毎回）
 make sim-ui       # Simulator で画面を押して確かめる（共有の「画像を保存」を 2 回・安全の一言・ポリシーのリンクを 2 回・ボタンの文言。3〜4 分）
 make check-pages  # 公開するページ（docs/）に空き（【連絡先】など）が残っていたり、公開中の枝（origin/gh-pages）と中身が違っていたら止まる
 make device-install                  # ペアリング済みの iPhone に入れる
 make device-log                      # ロック解除を待って起動し、build/device.log にログを残す（裏で走らせる）
-make device-log ARGS="autoFire"      # 置きっぱなしの自動連射で 3 周（Debug のみ）
+make device-log ARGS="autoFire"      # 置きっぱなしの自動連射で 3 周（Debug のみ。タイトルを飛ばしてゲーム画面から始まる）
 make device-pull                     # 端末の中に残したログ（Debug のみ・新しい 10 本）を build/rp-logs/ に取り出す
 make judge-log FLAGS=--stationary    # ログを設計 §7 の物差しで判定（手で遊んだ回は FLAGS なし。LOG= で別のファイル）
 make replay-hits LOG=<ログ>          # 実機の着弾の記録（[RPH] の行・Debug のみ）を、今の数え方で Mac で数え直す

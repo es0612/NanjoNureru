@@ -10,6 +10,11 @@ import simd
 /// 揺れのたびに別の面として数えると、同じ所を撃つだけで面積が増え続けた。
 /// そこで当たった面を登録し、向きが 10° 以内・距離が 5cm 以内なら同じ面として、
 /// 最初に登録した向き・位置・方眼で数える。
+///
+/// 推定の平面に当たると、同じ所でも向きが大きく違って返る（2026-12-14 の実機: 10cm 以内で最大 80°）。
+/// 向きだけで面を分けると、そのたびに新しい面になり、同じ所を何度も数えた。
+/// そこで、向きの合う面が無いときは、当たった所がもう塗られているかを見る。
+/// 塗られていれば（面から 5cm 以内で、落とした先のマスかその隣が塗り済み）、その面として数える。
 public struct PaintedArea: Sendable {
     public static let cellSize: Float = 0.05
     /// 同じ面とみなす向きの差（cos 10°）と、面からの距離。
@@ -78,6 +83,19 @@ public struct PaintedArea: Sendable {
         cells.removeAll()
     }
 
+    /// center を面に落とした先のマス（とその隣）が、もう塗られているか。
+    private func isPainted(_ id: Int, near center: SIMD3<Float>) -> Bool {
+        let s = surfaces[id]
+        let (i, j) = s.dom == 0 ? (1, 2) : (s.dom == 1 ? (0, 2) : (0, 1))
+        let c = center - s.normal * (simd_dot(s.normal, center) - s.d)
+        let a = Int32((c[i] / Self.cellSize).rounded(.down))
+        let b = Int32((c[j] / Self.cellSize).rounded(.down))
+        for da in Int32(-1) ... 1 {
+            for db in Int32(-1) ... 1 where cells[Key(surface: id, a: a + da, b: b + db)] != nil { return true }
+        }
+        return false
+    }
+
     /// 向きと位置が近い登録済みの面（一番近いもの）を返す。なければ新しく登録する。
     private mutating func surfaceID(center: SIMD3<Float>, normal: SIMD3<Float>) -> Int {
         var best: (id: Int, distance: Float)?
@@ -88,6 +106,15 @@ public struct PaintedArea: Sendable {
             }
         }
         if let best { return best.id }
+        // 向きの合う面が無くても、塗り済みの所に当たったのなら、その面として数える。
+        var painted: (id: Int, distance: Float)?
+        for (id, s) in surfaces.enumerated() {
+            let distance = abs(simd_dot(s.normal, center) - s.d)
+            if distance <= Self.sameSurfaceDistance, distance < (painted?.distance ?? .infinity), isPainted(id, near: center) {
+                painted = (id, distance)
+            }
+        }
+        if let painted { return painted.id }
         let m = simd_abs(normal)
         let dom = m.x >= m.y && m.x >= m.z ? 0 : (m.y >= m.z ? 1 : 2)
         surfaces.append(Surface(normal: normal, d: simd_dot(normal, center), dom: dom))

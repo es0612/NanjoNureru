@@ -49,25 +49,96 @@ struct PaintedAreaJitterTests {
         #expect(area.squareMeters < 0.12, "area=\(area.squareMeters)")
     }
 
-    /// 物や人に当たると、推定の平面の向きと奥行きは大きく揺れる（どれだけ揺れるかは、実機で未確認）。
-    /// 同じ 10cm 四方を撃ち続けるかぎり、揺れの大きさに依らず、置きっぱなしの線（0.5m²）を越えないはず。
-    /// 2026-12-14 の時点では、±12°・±8cm から越える（0.57 → 1.49 → 3.66m²）。
-    /// 直すまでは「既知の不具合」として残す。直ったら withKnownIssue が失敗するので、そこで外す。
-    @Test func rapidFireAtOneSpotStaysSmallUnderLargeJitter() {
-        withKnownIssue("同じ面とみなす線（10°・5cm）を超える揺れで、同じ所を何度も数える（store-release-prep の Task 8.4）") {
-            for (degrees, depth) in [(Float(5), Float(0.02)), (12, 0.02), (12, 0.08), (25, 0.08), (45, 0.15)] {
-                var rng = SplitMix64(seed: 11)
-                var area = PaintedArea()
-                let n: SIMD3<Float> = [0, 0, 1]
-                for _ in 0 ..< 600 {
-                    let c = SIMD3<Float>(
-                        rng.float(in: -0.05 ... 0.05), 1.2 + rng.float(in: -0.05 ... 0.05), -2.476 + rng.float(in: -depth ... depth)
-                    )
-                    area.paintDisc(center: c, normal: tilt(n, maxDegrees: degrees, &rng), radius: rng.float(in: 0.048 ... 0.096))
-                }
-                #expect(area.squareMeters < 0.5, "揺れ ±\(degrees)°・±\(depth)m で area=\(area.squareMeters)")
-            }
+    /// 同じ 10cm 四方に 600 発。向きを maxDegrees まで、奥行きを ±depth まで揺らす。
+    private func rapidFire(maxDegrees: Float, depth: Float, into area: inout PaintedArea, seed: UInt64 = 11) {
+        var rng = SplitMix64(seed: seed)
+        let n: SIMD3<Float> = [0, 0, 1]
+        for _ in 0 ..< 600 {
+            let c = SIMD3<Float>(
+                rng.float(in: -0.05 ... 0.05), 1.2 + rng.float(in: -0.05 ... 0.05), -2.476 + rng.float(in: -depth ... depth)
+            )
+            area.paintDisc(center: c, normal: tilt(n, maxDegrees: maxDegrees, &rng), radius: rng.float(in: 0.048 ... 0.096))
         }
+    }
+
+    /// 推定の平面に当たると、同じ所でも向きが大きく揺れる。
+    /// 2026-12-14 の実機: 69 発が 7 か所（10cm 以内）に固まっているのに、向きは最大 80° 違い、
+    /// 27 の別々の面として 0.54m² 数えられた（1 周の合計は 0.81m²）。
+    /// 塗り済みの所に当たったのなら、向きがどれだけ違って見えても、面積は増え続けないはず。
+    /// 本当の面積は約 0.07m²。最初に登録した面が大きく傾いていると、その面から 5cm より離れた着弾が
+    /// 2 枚目の面になるので、約 2 倍（0.15m²）までは許す（直す前は ±80° で 3.28m²）。
+    @Test func sameSpotWithAnyTiltCountsOnce() {
+        for degrees: Float in [12, 25, 45, 80] {
+            var area = PaintedArea()
+            rapidFire(maxDegrees: degrees, depth: 0.01, into: &area)
+            #expect(area.squareMeters < 0.15, "向きの揺れ ±\(degrees)° で area=\(area.squareMeters)")
+        }
+    }
+
+    /// 奥行きも揺れる場合。離れた奥行きは別の場所なので、いくらか増えるのは許す。
+    /// それでも、置きっぱなしの線（0.5m²。make judge-log と同じ）は越えない。
+    @Test func rapidFireAtOneSpotStaysUnderStationaryLineWithDepthJitter() {
+        for (degrees, depth) in [(Float(5), Float(0.02)), (12, 0.02), (12, 0.08), (25, 0.08), (45, 0.15)] {
+            var area = PaintedArea()
+            rapidFire(maxDegrees: degrees, depth: depth, into: &area)
+            #expect(area.squareMeters < 0.5, "揺れ ±\(degrees)°・±\(depth)m で area=\(area.squareMeters)")
+        }
+    }
+
+    @Test func smallJitterOnFlatSurfaceCountsAsBefore() {
+        // 平らな床での揺れ（±5°・±2cm）は、これまでと同じ数字（1m 四方の測り方を変えないため）。
+        var area = PaintedArea()
+        rapidFire(maxDegrees: 5, depth: 0.02, into: &area)
+        #expect(abs(area.squareMeters - 0.0726) < 0.002, "area=\(area.squareMeters)")
+    }
+
+    @Test func tiltedHitOnPaintedSpotDoesNotAddSurface() {
+        var area = PaintedArea()
+        area.paintDisc(center: [0, 0, 0], normal: [0, 1, 0], radius: 0.08)
+        let once = area.squareMeters
+        // 同じ所に、60° 傾いた向きで当たる（推定の平面）。
+        area.paintDisc(center: [0.01, 0.005, 0], normal: simd_normalize(SIMD3<Float>(0.87, 0.5, 0)), radius: 0.08)
+        #expect(area.surfaceCount == 1)
+        #expect(area.squareMeters < once * 1.3, "area=\(area.squareMeters) once=\(once)")
+    }
+
+    @Test func floorAndWallAtCornerBothCount() {
+        // 床と、それに接する壁を 1m 四方ずつ塗る。別々に塗って足したのと同じ（角で目減りしない）。
+        var rng = SplitMix64(seed: 3)
+        var corner = PaintedArea(), floor = PaintedArea(), wall = PaintedArea()
+        for _ in 0 ..< 4000 {
+            let f = SIMD3<Float>(rng.float(in: 0 ... 1), 0, rng.float(in: 0 ... 1))
+            let w = SIMD3<Float>(rng.float(in: 0 ... 1), rng.float(in: 0 ... 1), 0)
+            corner.paintDisc(center: f, normal: [0, 1, 0], radius: 0.07)
+            corner.paintDisc(center: w, normal: [0, 0, 1], radius: 0.07)
+            floor.paintDisc(center: f, normal: [0, 1, 0], radius: 0.07)
+            wall.paintDisc(center: w, normal: [0, 0, 1], radius: 0.07)
+        }
+        let separate = floor.squareMeters + wall.squareMeters
+        #expect(abs(corner.squareMeters / separate - 1) < 0.03, "corner=\(corner.squareMeters) separate=\(separate)")
+    }
+
+    @Test func wallAboveFloorIsNotAbsorbedByFloor() {
+        var area = PaintedArea()
+        area.paintDisc(center: [0, 0, 0.1], normal: [0, 1, 0], radius: 0.08)
+        let floorOnly = area.squareMeters
+        // 床から 20cm 上の壁。床の塗り済みの所からは離れているので、別の面として足す。
+        area.paintDisc(center: [0, 0.2, 0], normal: [0, 0, 1], radius: 0.08)
+        #expect(area.surfaceCount == 2)
+        #expect(abs(area.squareMeters / (floorOnly * 2) - 1) < 0.1)
+    }
+
+    @Test func secondLapAfterResetCountsLikeNew() {
+        // 「もう一回」の後の 2 周目は、新品と同じ数字になる（塗り済みの記録を持ち越さない）。
+        var fresh = PaintedArea()
+        rapidFire(maxDegrees: 45, depth: 0.08, into: &fresh, seed: 5)
+        var reused = PaintedArea()
+        rapidFire(maxDegrees: 80, depth: 0.15, into: &reused, seed: 9)
+        reused.reset()
+        rapidFire(maxDegrees: 45, depth: 0.08, into: &reused, seed: 5)
+        // 足す順番で端数が変わるので、ぴったり同じではなく、差で見る。
+        #expect(abs(reused.squareMeters - fresh.squareMeters) < 0.0001)
+        #expect(reused.surfaceCount == fresh.surfaceCount)
     }
 
     @Test func parallelSurfacesFarApartStaySeparate() {
