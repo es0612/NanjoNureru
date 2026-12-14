@@ -1,6 +1,6 @@
 #!/bin/bash
 # Simulator に入れて、合図なし・forceGame・noSplatsAfterFirstLap（計測用）で起動し、10 秒後も生きているかを見る。
-# その後に autoFire で起動し、ゲーム画面まで進んで計測の行が出るかを見る。
+# その後に autoFire と wallProbe で起動し、ゲーム画面まで進んで計測の行が出るかを見る。
 set -u
 BUNDLE=com.asapapalab.RoomPaint
 DD=${DERIVED_DATA:-build/sim}
@@ -28,6 +28,16 @@ if cat "$LOGS"/rp-*.log 2>/dev/null | grep -q "\[RP\] fps="; then
   echo "SMOKE OK [autoFire: 計測の行が出た]"
 else
   echo "SMOKE FAIL: autoFire でゲーム画面まで進んでいない（計測の行が出ていない）"; exit 1
+fi
+# 作りものの壁の計測（wallProbe）も、タイトルで止まらず、最初の段の行が出るか。
+xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null
+rm -f "$LOGS"/rp-*.log
+xcrun simctl launch "$SIM" "$BUNDLE" wallProbe >/dev/null || { echo "SMOKE FAIL: launch [wallProbe]"; exit 1; }
+sleep 10
+if cat "$LOGS"/rp-*.log 2>/dev/null | grep -q "\[RPW\] stage=0 "; then
+  echo "SMOKE OK [wallProbe: 最初の段の行が出た]"
+else
+  echo "SMOKE FAIL: wallProbe の最初の段の行が出ていない"; exit 1
 fi
 xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null
 echo "SMOKE OK"

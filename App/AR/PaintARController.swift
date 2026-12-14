@@ -37,6 +37,11 @@ final class PaintARController: NSObject, ARSessionDelegate {
     /// 計測用: 起動の合図 noSplatsAfterFirstLap で、2 周目からは見た目のしぶきを置かない（数え方と記録はそのまま）。
     /// メモリが「置いたしぶき」で増えるのか、歩き回ること（AR の側）で増えるのかを分けるために使う。
     private let noSplatsAfterFirstLap = ProcessInfo.processInfo.arguments.contains("noSplatsAfterFirstLap")
+    /// 計測用: 起動の合図 wallProbe で、カメラの前に作りものの壁を置き、段ごとに 1 つだけ変える（PaintCore の WallProbe）。
+    /// 端末は立てかけておくだけでよい。全部の段が終わったらアプリを閉じる。
+    private let wallProbe = ProcessInfo.processInfo.arguments.contains("wallProbe")
+    private var probeElapsed = 0.0
+    private var probeStage = -1
     /// 着弾 1 発ごとの記録（[RPH] の行）。1 秒ぶんをためて、計測の行と一緒に出す。
     private var hitLines: [String] = []
     #endif
@@ -62,6 +67,10 @@ final class PaintARController: NSObject, ARSessionDelegate {
         coaching.session = view.session
         coaching.goal = .anyPlane
         coaching.activatesAutomatically = true
+        #if DEBUG
+        // 作りものの壁の計測では、案内の重ね表示を出さない（立てかけたままだと、ずっと出続けるため）。
+        if wallProbe { coaching.activatesAutomatically = false }
+        #endif
         coaching.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(coaching)
 
@@ -104,6 +113,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
 
     private func tick(dt: TimeInterval) {
         logMetrics(dt: dt)
+        if driveWallProbe(dt: dt) { return }
         model.tick(dt: dt)
         driveAutoFire(dt: dt)
         updateAim()
@@ -259,6 +269,49 @@ final class PaintARController: NSObject, ARSessionDelegate {
             model.restart()
         default: break
         }
+        #endif
+    }
+
+    /// 作りものの壁の計測を進める。計測の起動でなければ false（ふつうの遊びに進む）。
+    private func driveWallProbe(dt: TimeInterval) -> Bool {
+        #if DEBUG
+        guard wallProbe else { return false }
+        guard let arView, let resources else { return true }
+        probeElapsed += dt
+        guard let index = WallProbe.stageIndex(at: probeElapsed) else {
+            emit("[RPW] done")
+            exit(0)
+        }
+        guard index != probeStage else { return true }
+        probeStage = index
+        let stage = WallProbe.stages[index]
+
+        // 壁を、今のカメラの正面に、カメラへ向けて置き直す。
+        splatRoot.children.removeAll()
+        let camera = arView.cameraTransform.matrix
+        let right = simd_normalize(SIMD3(camera.columns.0.x, camera.columns.0.y, camera.columns.0.z))
+        let up = simd_normalize(SIMD3(camera.columns.1.x, camera.columns.1.y, camera.columns.1.z))
+        let back = simd_normalize(SIMD3(camera.columns.2.x, camera.columns.2.y, camera.columns.2.z))
+        let center = arView.cameraTransform.translation - back * stage.distance
+        let align = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: back)
+        for (i, s) in WallProbe.splats(count: stage.count).enumerated() {
+            let material = resources.splatMaterials[0][s.pattern % SplatResources.patternCount]
+            let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
+            splat.scale = SIMD3(s.size * stage.scale, 1, s.size * stage.scale)
+            splat.orientation = align * simd_quatf(angle: s.twist, axis: SIMD3<Float>(0, 1, 0))
+            // 遊びと同じように、板を少しずつ浮かせて重ねる。
+            splat.position = center + right * s.x + up * s.y + back * (0.003 + Float(i % 75) * 0.00004)
+            splatRoot.addChild(splat)
+        }
+        emit(WallProbe.logLine(index: index, stage: stage))
+        if stage.snapshot {
+            arView.snapshot(saveToHDR: false) { [weak self] image in
+                self?.emit("[RPW] shot \(image == nil ? "failed" : "taken")")
+            }
+        }
+        return true
+        #else
+        return false
         #endif
     }
 
