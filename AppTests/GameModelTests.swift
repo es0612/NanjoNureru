@@ -166,11 +166,12 @@ struct GameModelTests {
 
     /// 数える円（半径 = 大きさ × 0.4）に対して、見える芯が小さすぎると、
     /// 数えたのにペンキが見えない所が残り、狙っても隙間が埋まらない（2026-12-14 の実機: 見えない所 6.3%）。
-    /// 見える芯は、数える円の 8 割以上にする。数える円よりは大きくしない（塗っていない所まで塗れて見えるため）。
+    /// 見える芯は、数える円の 7 割以上にする（1.0 倍のときは 6.5 割だった）。
+    /// 8 割を超える大きさ（1.3 倍 = 8.5 割）は、実機でオーナーが「大きすぎる」と答えたので、上は 8 割まで。
     @Test func visibleCoreIsCloseToCountedDisc() {
         let core = Float(SplatPattern.bodyRatio) * HitRecord.visualScalePerSize
-        #expect(core >= HitRecord.countedRadiusPerSize * 0.8, "core=\(core)")
-        #expect(core <= HitRecord.countedRadiusPerSize, "core=\(core)")
+        #expect(core >= HitRecord.countedRadiusPerSize * 0.7, "core=\(core)")
+        #expect(core <= HitRecord.countedRadiusPerSize * 0.8, "core=\(core)")
     }
 
     @MainActor @Test func splatResourcesBuildEveryColorAndPattern() throws {
