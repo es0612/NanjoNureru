@@ -34,6 +34,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var autoLap = 1
     private var shots = 0
     private var misses = 0
+    /// 計測用: 起動の合図 noSplatsAfterFirstLap で、2 周目からは見た目のしぶきを置かない（数え方と記録はそのまま）。
+    /// メモリが「置いたしぶき」で増えるのか、歩き回ること（AR の側）で増えるのかを分けるために使う。
+    private let noSplatsAfterFirstLap = ProcessInfo.processInfo.arguments.contains("noSplatsAfterFirstLap")
     /// 着弾 1 発ごとの記録（[RPH] の行）。1 秒ぶんをためて、計測の行と一緒に出す。
     private var hitLines: [String] = []
     #endif
@@ -177,6 +180,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
                 lap: lap, remaining: Float(self.model.round.remaining), position: hit.position, normal: normal,
                 camera: camera, size: size, estimated: hit.estimated, placed: admitted
             ).logLine)
+            if self.noSplatsAfterFirstLap, lap >= 1 { return }
             #endif
             guard admitted else { return }
             self.placeSplat(at: hit.position, normal: normal, size: size, color: color)
@@ -200,7 +204,8 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private func placeSplat(at position: SIMD3<Float>, normal: SIMD3<Float>, size: Float, color: Int) {
         guard let resources, let material = resources.splatMaterials[color].randomElement() else { return }
         let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
-        splat.scale = SIMD3(size, 1, size)
+        let side = size * HitRecord.visualScalePerSize
+        splat.scale = SIMD3(side, 1, side)
         let align = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: normal)
         let twist = simd_quatf(angle: .random(in: 0 ... (2 * .pi)), axis: SIMD3<Float>(0, 1, 0))
         splat.orientation = align * twist

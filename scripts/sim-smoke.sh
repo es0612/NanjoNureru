@@ -1,5 +1,5 @@
 #!/bin/bash
-# Simulator に入れて、合図なしと forceGame の 2 回起動し、10 秒後も生きているかを見る。
+# Simulator に入れて、合図なし・forceGame・noSplatsAfterFirstLap（計測用）で起動し、10 秒後も生きているかを見る。
 # その後に autoFire で起動し、ゲーム画面まで進んで計測の行が出るかを見る。
 set -u
 BUNDLE=com.asapapalab.RoomPaint
@@ -7,7 +7,7 @@ DD=${DERIVED_DATA:-build/sim}
 SIM=$(./scripts/sim-id.sh)
 xcodebuild -project RoomPaint.xcodeproj -scheme RoomPaint -destination "id=$SIM" -derivedDataPath "$DD" build -quiet || { echo "SMOKE FAIL: build"; exit 1; }
 xcrun simctl install "$SIM" "$DD/Build/Products/Debug-iphonesimulator/RoomPaint.app" || { echo "SMOKE FAIL: install"; exit 1; }
-for ARGS in "" "forceGame"; do
+for ARGS in "" "forceGame" "noSplatsAfterFirstLap"; do
   xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null
   xcrun simctl launch "$SIM" "$BUNDLE" $ARGS >/dev/null || { echo "SMOKE FAIL: launch [$ARGS]"; exit 1; }
   sleep 10

@@ -40,6 +40,9 @@ final class SplatResources {
 enum SplatPattern {
     enum Failure: Error { case context, image }
 
+    /// 模様の真ん中の円（芯）の半径は、板の一辺の何倍か。
+    static let bodyRatio: CGFloat = 0.26
+
     static func texture(seed: Int) throws -> TextureResource {
         try TextureResource(image: image(seed: seed), options: .init(semantic: .color))
     }
@@ -59,7 +62,7 @@ enum SplatPattern {
         ctx.setStrokeColor(white)
         ctx.setLineCap(.round)
         let c = CGFloat(size) / 2
-        let body = CGFloat(size) * 0.26
+        let body = CGFloat(size) * bodyRatio
         ctx.fillEllipse(in: CGRect(x: c - body, y: c - body, width: body * 2, height: body * 2))
 
         for _ in 0 ..< (9 + Int(rng.next() % 6)) {

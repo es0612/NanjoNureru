@@ -9,6 +9,10 @@ import simd
 public struct HitRecord: Sendable, Equatable {
     /// 面積として数える円の半径は、しぶきの大きさの何倍か。
     public static let countedRadiusPerSize: Float = 0.4
+    /// 見えるしぶきの板の一辺は、しぶきの大きさの何倍か。
+    /// 1.0 のときは、数える円（半径 0.4）に対して見える芯（板の 0.26）が小さく、
+    /// 数えたのに見えない所が 6.3% 残った（2026-12-14 の実機の着弾で計算）。1.3 で 1.3% になる。
+    public static let visualScalePerSize: Float = 1.3
     static let marker = "[RPH]"
 
     public var lap: Int
