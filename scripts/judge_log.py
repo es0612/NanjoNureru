@@ -103,6 +103,13 @@ def judge(lines, stationary):
             out.append(("INFO", "・".join(parts) + "（合否には使わない）"))
         else:
             out.append(("INFO", "残りメモリ・画像系のメモリの欄は 0 のままで、値が取れていない（Simulator では 0 になる）"))
+    surfaces = numbers(rows, "surfaces")
+    if surfaces:
+        out.append(("INFO", f"登録した面の数の最大 {max(surfaces):.0f}（同じ所を撃ち続けて増えるなら、同じ所を別の面として数えている。合否には使わない）"))
+    hits = [line for line in lines if "[RPH] " in line]
+    if hits:
+        estimated = sum(1 for line in hits if " est=1" in line)
+        out.append(("INFO", f"着弾の記録 {len(hits)} 発（うち推定の平面 {estimated} 発。合否には使わない）"))
     if any("signal 9" in line for line in lines):
         out.append(("WARN", "signal 9 で終わった（メモリ不足の強制終了か、上にスワイプして閉じたか。iPhone のクラッシュ記録で確かめる）"))
     return out

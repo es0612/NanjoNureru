@@ -50,7 +50,7 @@ final class GameModel {
     @discardableResult
     func registerHit(center: SIMD3<Float>, normal: SIMD3<Float>, size: Float, lap: Int? = nil) -> Bool {
         guard round.acceptsHits, lap == nil || lap == self.lap else { return false }
-        area.paintDisc(center: center, normal: normal, radius: size * 0.4)
+        area.paintDisc(center: center, normal: normal, radius: size * HitRecord.countedRadiusPerSize)
         splatCount += 1
         return true
     }

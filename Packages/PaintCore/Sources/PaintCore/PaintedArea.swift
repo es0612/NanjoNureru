@@ -37,6 +37,9 @@ public struct PaintedArea: Sendable {
         cells.values.reduce(0, +) * Self.cellSize * Self.cellSize
     }
 
+    /// 登録した面の数（計測用）。同じ所を撃ち続けて増えるなら、同じ所を別の面として数えている。
+    public var surfaceCount: Int { surfaces.count }
+
     public mutating func paintDisc(center: SIMD3<Float>, normal: SIMD3<Float>, radius: Float) {
         let cell = Self.cellSize
         let id = surfaceID(center: center, normal: simd_normalize(normal))

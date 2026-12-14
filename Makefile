@@ -1,4 +1,4 @@
-.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log check-pages
+.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log replay-hits check-pages
 
 PROJECT = -project RoomPaint.xcodeproj -scheme RoomPaint
 # 端末の ID は git に入れない。未追跡のファイル .device に 1 行で書く。
@@ -59,6 +59,11 @@ device-pull: check-device
 judge-log:
 	python3 -I -B scripts/test_judge_log.py
 	python3 -I -B scripts/judge_log.py $(FLAGS) $(or $(LOG),build/device.log)
+
+# 実機の着弾の記録（[RPH] の行。Debug のビルドだけ）を、今の数え方で Mac で数え直す。
+# 数え方を変える前と後で同じログを流すと、同じ着弾で面積を比べられる
+replay-hits:
+	swift run --package-path Packages/PaintCore paint-replay $(or $(LOG),build/device.log)
 
 # 公開するページ（docs/）に、埋めていない空き（【連絡先】など）が残っていないか、
 # 公開中の枝（origin/gh-pages）と同じ中身かを見る。違っていたら止まる（読むだけで、何も変えない）

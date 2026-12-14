@@ -34,6 +34,8 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var autoLap = 1
     private var shots = 0
     private var misses = 0
+    /// 着弾 1 発ごとの記録（[RPH] の行）。1 秒ぶんをためて、計測の行と一緒に出す。
+    private var hitLines: [String] = []
     #endif
 
     init(model: GameModel) {
@@ -169,21 +171,29 @@ final class PaintARController: NSObject, ARSessionDelegate {
             self.haptic.impactOccurred(intensity: 0.4)
             self.sounds.play(.splat)
             // 同じ所に重ねすぎない（面積はもう数えてある）。
-            guard self.density.admit(hit.position) else { return }
+            let admitted = self.density.admit(hit.position)
+            #if DEBUG
+            self.hitLines.append(HitRecord(
+                lap: lap, remaining: Float(self.model.round.remaining), position: hit.position, normal: normal,
+                camera: camera, size: size, estimated: hit.estimated, placed: admitted
+            ).logLine)
+            #endif
+            guard admitted else { return }
             self.placeSplat(at: hit.position, normal: normal, size: size, color: color)
         }
     }
 
     /// 見つかった平面に当て、なければ推定の平面に当てる（平面のみだと弾の約半分が外れたため）。
-    private func hitTest(_ point: CGPoint) -> (position: SIMD3<Float>, normal: SIMD3<Float>)? {
-        guard let arView,
-              let r = arView.raycast(from: point, allowing: .existingPlaneGeometry, alignment: .any).first
-                ?? arView.raycast(from: point, allowing: .estimatedPlane, alignment: .any).first
+    private func hitTest(_ point: CGPoint) -> (position: SIMD3<Float>, normal: SIMD3<Float>, estimated: Bool)? {
+        guard let arView else { return nil }
+        let onPlane = arView.raycast(from: point, allowing: .existingPlaneGeometry, alignment: .any).first
+        guard let r = onPlane ?? arView.raycast(from: point, allowing: .estimatedPlane, alignment: .any).first
         else { return nil }
         let t = r.worldTransform
         return (
             SIMD3(t.columns.3.x, t.columns.3.y, t.columns.3.z),
-            simd_normalize(SIMD3(t.columns.1.x, t.columns.1.y, t.columns.1.z))
+            simd_normalize(SIMD3(t.columns.1.x, t.columns.1.y, t.columns.1.z)),
+            onPlane == nil
         )
     }
 
@@ -264,11 +274,15 @@ final class PaintARController: NSObject, ARSessionDelegate {
         // leftMB: OS に止められるまでの残り。gfxMB: 画像系のメモリ（何を含むかは未確認）。
         let leftMB = ok ? Double(info.limit_bytes_remaining) / 1_048_576 : -1
         let gfxMB = ok ? Double(info.ledger_tag_graphics_footprint) / 1_048_576 : -1
+        if !hitLines.isEmpty {
+            emit(hitLines.joined(separator: "\n"))
+            hitLines.removeAll(keepingCapacity: true)
+        }
         emit(String(
-            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f",
+            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f surfaces=%d",
             frameCount, model.splatCount, "\(model.round.phase)", model.round.remaining,
             model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0, splatRoot.children.count,
-            leftMB, gfxMB
+            leftMB, gfxMB, model.area.surfaceCount
         ))
         frameCount = 0
         fpsWindow = 0
