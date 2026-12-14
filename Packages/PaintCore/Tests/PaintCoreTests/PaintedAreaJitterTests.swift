@@ -118,6 +118,46 @@ struct PaintedAreaJitterTests {
         #expect(abs(corner.squareMeters / separate - 1) < 0.03, "corner=\(corner.squareMeters) separate=\(separate)")
     }
 
+    /// 足した決まりは、当たる順番で結果が変わりうる。床を塗り切ってから壁（その逆も）でも、
+    /// 別々に塗った合計から減るのは、境目の 5cm の帯（1m × 5cm = 0.05m²、全体の約 2%）まで。
+    @Test func floorThenWallLosesAtMostTheSeam() {
+        var rng = SplitMix64(seed: 3)
+        var floorHits: [SIMD3<Float>] = [], wallHits: [SIMD3<Float>] = []
+        for _ in 0 ..< 4000 {
+            floorHits.append([rng.float(in: 0 ... 1), 0, rng.float(in: 0 ... 1)])
+            wallHits.append([rng.float(in: 0 ... 1), rng.float(in: 0 ... 1), 0])
+        }
+        var floor = PaintedArea(), wall = PaintedArea(), floorFirst = PaintedArea(), wallFirst = PaintedArea()
+        for c in floorHits { floor.paintDisc(center: c, normal: [0, 1, 0], radius: 0.07) }
+        for c in wallHits { wall.paintDisc(center: c, normal: [0, 0, 1], radius: 0.07) }
+        for c in floorHits { floorFirst.paintDisc(center: c, normal: [0, 1, 0], radius: 0.07) }
+        for c in wallHits { floorFirst.paintDisc(center: c, normal: [0, 0, 1], radius: 0.07) }
+        for c in wallHits { wallFirst.paintDisc(center: c, normal: [0, 0, 1], radius: 0.07) }
+        for c in floorHits { wallFirst.paintDisc(center: c, normal: [0, 1, 0], radius: 0.07) }
+        let separate = floor.squareMeters + wall.squareMeters
+        for (name, area) in [("床が先", floorFirst.squareMeters), ("壁が先", wallFirst.squareMeters)] {
+            #expect(area <= separate + 0.001, "\(name): area=\(area) separate=\(separate)")
+            #expect(area >= separate - 0.05, "\(name): area=\(area) separate=\(separate)")
+        }
+    }
+
+    /// 最初の 1 発が大きく傾いた向き（推定の平面）で、その後は同じ 10cm 四方に平らに 600 発。
+    /// 600 発は全部、最初の傾いた面に寄るので、増えはしない。傾いた面に落とすと広がりが縮むので、
+    /// 平らに数えたとき（0.073m²）より少なく出る（80° で 0.053m²）。減るのは 4 割まで。
+    /// 10cm 四方より広く塗れば、傾いた面から 5cm より離れた着弾が正しい向きの面を登録し、そこからは今までどおり数える。
+    @Test func tiltedFirstHitDoesNotInflateAndLosesLittle() {
+        var flat = PaintedArea()
+        rapidFire(maxDegrees: 1, depth: 0.005, into: &flat)
+        for degrees: Float in [30, 50, 80] {
+            var area = PaintedArea()
+            let tilted = simd_normalize(SIMD3<Float>(sin(degrees * .pi / 180), 0, cos(degrees * .pi / 180)))
+            area.paintDisc(center: [0, 1.2, -2.476], normal: tilted, radius: 0.096)
+            rapidFire(maxDegrees: 1, depth: 0.005, into: &area)
+            #expect(area.squareMeters <= flat.squareMeters + 0.03, "最初が \(degrees)°: area=\(area.squareMeters) flat=\(flat.squareMeters)")
+            #expect(area.squareMeters >= flat.squareMeters * 0.6, "最初が \(degrees)°: area=\(area.squareMeters) flat=\(flat.squareMeters)")
+        }
+    }
+
     @Test func wallAboveFloorIsNotAbsorbedByFloor() {
         var area = PaintedArea()
         area.paintDisc(center: [0, 0, 0.1], normal: [0, 1, 0], radius: 0.08)

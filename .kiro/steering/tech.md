@@ -20,6 +20,7 @@ make device-log                      # ロック解除を待って起動し、bu
 make device-log ARGS="autoFire"      # 置きっぱなしの自動連射で 3 周（Debug のみ。タイトルを飛ばしてゲーム画面から始まる）
 make device-pull                     # 端末の中に残したログ（Debug のみ・新しい 10 本）を build/rp-logs/ に取り出す
 make judge-log FLAGS=--stationary    # ログを設計 §7 の物差しで判定（手で遊んだ回は FLAGS なし。LOG= で別のファイル）
+                                     # 置きっぱなしの判定は 2・3 周目で読む（1 周目は、立てかける途中の動きが入る）
 make replay-hits LOG=<ログ>          # 実機の着弾の記録（[RPH] の行・Debug のみ）を、今の数え方で Mac で数え直す
 ```
 
