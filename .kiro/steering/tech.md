@@ -19,7 +19,7 @@ make device-install                  # ペアリング済みの iPhone に入れ
 make device-log                      # ロック解除を待って起動し、build/device.log にログを残す（裏で走らせる）
 make device-log ARGS="autoFire"      # 置きっぱなしの自動連射で 3 周（Debug のみ。タイトルを飛ばしてゲーム画面から始まる）
 make device-log ARGS="noSplatsAfterFirstLap"  # 手で遊ぶ。2 周目からは見た目のしぶきを置かない（Debug のみ。メモリの原因を分けるため）
-make device-log ARGS="wallProbe"     # 立てかけるだけ。カメラの前に作りものの壁を置き、20 秒ごとに 1 つだけ変える（Debug のみ。約 3 分半で自分で閉じる）
+make device-log ARGS="wallProbe"     # 立てかけるだけ。カメラの前に作りものの壁を置き、20 秒ごとに 1 つだけ変える（Debug のみ。約 3 分 40 秒で自分で閉じる）
 make probe-log                       # ↑ のログを読み、どの段（枚数・距離・倍率・撮影）で重くなったかを出す
 make device-pull                     # 端末の中に残したログ（Debug のみ・新しい 10 本）を build/rp-logs/ に取り出す
 make judge-log FLAGS=--stationary    # ログを設計 §7 の物差しで判定（手で遊んだ回は FLAGS なし。LOG= で別のファイル）

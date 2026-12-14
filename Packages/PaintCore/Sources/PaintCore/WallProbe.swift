@@ -16,12 +16,15 @@ public enum WallProbe {
         public var scale: Float
         /// この段の頭で、共有画像と同じ撮影を 1 回する。
         public var snapshot: Bool
+        /// この段の間、壁を左右に揺らす（実機で重くなった場面は、どれもカメラが動いていたため）。
+        public var sway: Bool
 
-        public init(count: Int, distance: Float, scale: Float, snapshot: Bool = false) {
+        public init(count: Int, distance: Float, scale: Float, snapshot: Bool = false, sway: Bool = false) {
             self.count = count
             self.distance = distance
             self.scale = scale
             self.snapshot = snapshot
+            self.sway = sway
         }
     }
 
@@ -40,6 +43,7 @@ public enum WallProbe {
         Stage(count: 285, distance: 1.2, scale: 1.0, snapshot: true),
         Stage(count: 285, distance: 0.6, scale: 1.0),
         Stage(count: 285, distance: 0.6, scale: HitRecord.visualScalePerSize),
+        Stage(count: 285, distance: 0.6, scale: HitRecord.visualScalePerSize, sway: true),
         Stage(count: 285, distance: 0.6, scale: 1.3),
         Stage(count: 400, distance: 0.6, scale: 1.3),
         Stage(count: 400, distance: 0.35, scale: 1.3),
@@ -50,6 +54,44 @@ public enum WallProbe {
     public static func stageIndex(at elapsed: Double) -> Int? {
         let index = Int((max(0, elapsed) / stageSeconds).rounded(.down))
         return index < stages.count ? index : nil
+    }
+
+    /// 段が替わるときに、アプリが壁にすること。変えたものだけに触る
+    /// （全部を作り直すと、作り直しの重さと、その段で変えたものの重さが混ざる）。
+    public struct Step: Equatable, Sendable {
+        /// 後ろに足す板の番号。
+        public var add: Range<Int>
+        /// 板を全部消す。
+        public var removeAll: Bool
+        /// 今ある板の大きさを変える。
+        public var rescale: Bool
+        /// 壁を、カメラからの距離に合わせて置き直す。
+        public var move: Bool
+
+        public init(add: Range<Int>, removeAll: Bool, rescale: Bool, move: Bool) {
+            self.add = add
+            self.removeAll = removeAll
+            self.rescale = rescale
+            self.move = move
+        }
+    }
+
+    public static func step(from before: Stage?, to after: Stage) -> Step {
+        guard let before else {
+            return Step(add: 0 ..< after.count, removeAll: false, rescale: false, move: true)
+        }
+        let shrink = after.count < before.count
+        return Step(
+            add: shrink ? 0 ..< after.count : before.count ..< after.count,
+            removeAll: shrink,
+            rescale: before.scale != after.scale,
+            move: before.distance != after.distance
+        )
+    }
+
+    /// 揺らす段で、壁を横にずらす量（m）。2 秒で 1 往復、幅は ±10cm。段の頭では真ん中。
+    public static func swayOffset(at secondsIntoStage: Double) -> Float {
+        0.1 * Float(sin(2 * Double.pi * secondsIntoStage / 2))
     }
 
     public struct Splat: Equatable, Sendable {
@@ -89,8 +131,8 @@ public enum WallProbe {
     /// 段が替わったときにログへ出す行。
     public static func logLine(index: Int, stage: Stage) -> String {
         String(
-            format: "\(marker) stage=%d count=%d dist=%.2f scale=%.2f shot=%d",
-            index, stage.count, stage.distance, stage.scale, stage.snapshot ? 1 : 0
+            format: "\(marker) stage=%d count=%d dist=%.2f scale=%.2f shot=%d sway=%d",
+            index, stage.count, stage.distance, stage.scale, stage.snapshot ? 1 : 0, stage.sway ? 1 : 0
         )
     }
 }

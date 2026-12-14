@@ -42,6 +42,11 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private let wallProbe = ProcessInfo.processInfo.arguments.contains("wallProbe")
     private var probeElapsed = 0.0
     private var probeStage = -1
+    private var probeStageStart = 0.0
+    /// 作りものの壁（板の親）。置き場所と、横の向き。
+    private let probeWall = Entity()
+    private var probeBase = SIMD3<Float>.zero
+    private var probeRight = SIMD3<Float>(1, 0, 0)
     /// 着弾 1 発ごとの記録（[RPH] の行）。1 秒ぶんをためて、計測の行と一緒に出す。
     private var hitLines: [String] = []
     #endif
@@ -273,6 +278,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
     }
 
     /// 作りものの壁の計測を進める。計測の起動でなければ false（ふつうの遊びに進む）。
+    /// 段が替わるときは、その段で変えたものだけに触る（WallProbe.step）。
     private func driveWallProbe(dt: TimeInterval) -> Bool {
         #if DEBUG
         guard wallProbe else { return false }
@@ -282,32 +288,55 @@ final class PaintARController: NSObject, ARSessionDelegate {
             emit("[RPW] done")
             exit(0)
         }
-        guard index != probeStage else { return true }
-        probeStage = index
         let stage = WallProbe.stages[index]
-
-        // 壁を、今のカメラの正面に、カメラへ向けて置き直す。
-        splatRoot.children.removeAll()
-        let camera = arView.cameraTransform.matrix
-        let right = simd_normalize(SIMD3(camera.columns.0.x, camera.columns.0.y, camera.columns.0.z))
-        let up = simd_normalize(SIMD3(camera.columns.1.x, camera.columns.1.y, camera.columns.1.z))
-        let back = simd_normalize(SIMD3(camera.columns.2.x, camera.columns.2.y, camera.columns.2.z))
-        let center = arView.cameraTransform.translation - back * stage.distance
-        let align = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: back)
-        for (i, s) in WallProbe.splats(count: stage.count).enumerated() {
-            let material = resources.splatMaterials[0][s.pattern % SplatResources.patternCount]
-            let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
-            splat.scale = SIMD3(s.size * stage.scale, 1, s.size * stage.scale)
-            splat.orientation = align * simd_quatf(angle: s.twist, axis: SIMD3<Float>(0, 1, 0))
-            // 遊びと同じように、板を少しずつ浮かせて重ねる。
-            splat.position = center + right * s.x + up * s.y + back * (0.003 + Float(i % 75) * 0.00004)
-            splatRoot.addChild(splat)
-        }
-        emit(WallProbe.logLine(index: index, stage: stage))
-        if stage.snapshot {
-            arView.snapshot(saveToHDR: false) { [weak self] image in
-                self?.emit("[RPW] shot \(image == nil ? "failed" : "taken")")
+        if index != probeStage {
+            let step = WallProbe.step(from: probeStage >= 0 ? WallProbe.stages[probeStage] : nil, to: stage)
+            probeStage = index
+            probeStageStart = probeElapsed
+            if probeWall.parent == nil { splatRoot.addChild(probeWall) }
+            // 揺らした段の後は、壁を真ん中に戻す。
+            probeWall.position = probeBase
+            if step.removeAll { probeWall.children.removeAll() }
+            // 壁の置き場所は、距離を変える段と、最初の板を置く段でだけ、今のカメラから決め直す
+            // （起動の直後は、カメラの向きがまだ決まっていないことがある）。
+            if step.move || (probeWall.children.isEmpty && !step.add.isEmpty) {
+                let camera = arView.cameraTransform
+                let m = camera.matrix
+                probeRight = simd_normalize(SIMD3(m.columns.0.x, m.columns.0.y, m.columns.0.z))
+                let back = simd_normalize(SIMD3(m.columns.2.x, m.columns.2.y, m.columns.2.z))
+                probeBase = camera.translation - back * stage.distance
+                probeWall.orientation = camera.rotation
+                probeWall.position = probeBase
             }
+            if step.rescale {
+                for (child, s) in zip(probeWall.children, WallProbe.splats(count: probeWall.children.count)) {
+                    child.scale = SIMD3(s.size * stage.scale, 1, s.size * stage.scale)
+                }
+            }
+            if !step.add.isEmpty {
+                // 壁の中では、x が右、y が上、z がカメラの側。板の表（+y）をカメラへ向ける。
+                let faceCamera = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: SIMD3<Float>(0, 0, 1))
+                let splats = WallProbe.splats(count: stage.count)
+                for i in step.add {
+                    let s = splats[i]
+                    let material = resources.splatMaterials[0][s.pattern % SplatResources.patternCount]
+                    let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
+                    splat.scale = SIMD3(s.size * stage.scale, 1, s.size * stage.scale)
+                    splat.orientation = faceCamera * simd_quatf(angle: s.twist, axis: SIMD3<Float>(0, 1, 0))
+                    // 遊びと同じように、板を少しずつ浮かせて重ねる。
+                    splat.position = SIMD3(s.x, s.y, 0.003 + Float(i % 75) * 0.00004)
+                    probeWall.addChild(splat)
+                }
+            }
+            emit(WallProbe.logLine(index: index, stage: stage))
+            if stage.snapshot {
+                arView.snapshot(saveToHDR: false) { [weak self] image in
+                    self?.emit("[RPW] shot \(image == nil ? "failed" : "taken")")
+                }
+            }
+        }
+        if stage.sway {
+            probeWall.position = probeBase + probeRight * WallProbe.swayOffset(at: probeElapsed - probeStageStart)
         }
         return true
         #else
@@ -339,7 +368,8 @@ final class PaintARController: NSObject, ARSessionDelegate {
         emit(String(
             format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f surfaces=%d",
             frameCount, model.splatCount, "\(model.round.phase)", model.round.remaining,
-            model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0, splatRoot.children.count,
+            model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0,
+            wallProbe ? probeWall.children.count : splatRoot.children.count,
             leftMB, gfxMB, model.area.surfaceCount
         ))
         frameCount = 0

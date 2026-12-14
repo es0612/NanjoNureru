@@ -8,18 +8,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from wall_probe import read, report  # noqa: E402
 
 # 段取りは Packages/PaintCore/Sources/PaintCore/WallProbe.swift と同じ形（枚数・距離・倍率・撮影）。
-STAGES = [(0, 1.2, 1.0, 0), (100, 1.2, 1.0, 0), (285, 1.2, 1.0, 0), (285, 1.2, 1.0, 1),
-          (285, 0.6, 1.0, 0), (285, 0.6, 1.15, 0), (285, 0.6, 1.3, 0), (400, 0.6, 1.3, 0)]
+STAGES = [(0, 1.2, 1.0, 0, 0), (100, 1.2, 1.0, 0, 0), (285, 1.2, 1.0, 0, 0), (285, 1.2, 1.0, 1, 0),
+          (285, 0.6, 1.0, 0, 0), (285, 0.6, 1.15, 0, 0), (285, 0.6, 1.3, 0, 0), (400, 0.6, 1.3, 0, 0),
+          (400, 0.6, 1.3, 0, 1)]
 
 
-def run(gfx=None, fps=None, done=True, prefix=""):
+def run(gfx=None, fps=None, done=True, prefix="", placed=None):
     """段ごとの画像系メモリ（MB）と fps を指定して、ログの行を作る。指定のない段は 110MB・60fps。"""
-    gfx, fps, lines = gfx or {}, fps or {}, []
-    for i, (count, dist, scale, shot) in enumerate(STAGES):
-        lines.append(f"{prefix}[RPW] stage={i} count={count} dist={dist:.2f} scale={scale:.2f} shot={shot}")
+    gfx, fps, placed, lines = gfx or {}, fps or {}, placed or {}, []
+    for i, (count, dist, scale, shot, sway) in enumerate(STAGES):
+        lines.append(f"{prefix}[RPW] stage={i} count={count} dist={dist:.2f} scale={scale:.2f} shot={shot} sway={sway}")
         for _ in range(20):
             lines.append(f"{prefix}[RP] fps={fps.get(i, 60)} splats=0 phase=scanning remaining=60.0 area=0.00 "
-                         f"footMB={gfx.get(i, 110) + 360} shots=0 misses=0 firing=0 placed={count} "
+                         f"footMB={gfx.get(i, 110) + 360} shots=0 misses=0 firing=0 placed={placed.get(i, count)} "
                          f"leftMB=3000 gfxMB={gfx.get(i, 110)} surfaces=0")
     if done:
         lines.append(f"{prefix}[RPW] done")
@@ -41,7 +42,7 @@ class WallProbeTests(unittest.TestCase):
         self.assertNotIn("増えた", results(out))
 
     def test_memory_jump_names_the_stage_and_what_changed(self):
-        out = text(run(gfx={4: 1200, 5: 1200, 6: 1200, 7: 1200}))
+        out = text(run(gfx={4: 1200, 5: 1200, 6: 1200, 7: 1200, 8: 1200}))
         self.assertIn("RESULT: 4 段目（距離を 1.20 → 0.60m）で画像系のメモリが増えた", out)
         # 上がったままの後ろの段は、新しく増えた段として数えない。
         self.assertNotIn("5 段目（", results(out))
@@ -63,6 +64,21 @@ class WallProbeTests(unittest.TestCase):
     def test_low_fps_names_the_stage(self):
         out = text(run(fps={6: 35, 7: 35}))
         self.assertIn("6 段目（倍率を 1.15 → 1.30 倍）で fps が 50 を下回った", out)
+
+    def test_sway_stage_is_named(self):
+        out = text(run(gfx={8: 1300}, fps={8: 30}))
+        self.assertIn("8 段目（壁を左右に揺らす）で画像系のメモリが増えた", results(out))
+        self.assertIn("8 段目（壁を左右に揺らす）で fps が 50 を下回った", results(out))
+
+    def test_placed_count_that_differs_from_the_plan_is_reported(self):
+        # 段取りどおりの枚数が置けていない回は、読みを誤るので、結果の前に知らせる。
+        out = text(run(placed={4: 1}))
+        self.assertIn("RESULT: INCOMPLETE（4 段目の置いた枚数が段取りと違う: 285 枚のはずが 1 枚）", results(out))
+        self.assertNotIn("INCOMPLETE", results(text(run())))
+
+    def test_old_log_without_sway_field_still_reads(self):
+        lines = [line.replace(" sway=0", "") for line in run(gfx={4: 1200, 5: 1200, 6: 1200, 7: 1200, 8: 1200})]
+        self.assertIn("4 段目（距離を 1.20 → 0.60m）", results(text(lines)))
 
     def test_run_without_done_marker_is_incomplete(self):
         out = text(run(done=False))
