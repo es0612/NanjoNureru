@@ -30,7 +30,7 @@
 | Medical or Wellness | Medical or Treatment Information | なし | 医療・健康の内容は無い |
 | Medical or Wellness | Health or Wellness Topics | なし | 同上 |
 | Sexuality or Nudity | 3 項目とも | なし | 該当する絵・文字が無い |
-| Violence | Cartoon or Fantasy Violence | なし（下の「迷う所」を参照） | 争いも、傷つく相手もいない。床と壁にペンキをぬるだけ |
+| Violence | Cartoon or Fantasy Violence | なし（下の「迷う所」を参照） | 争いも、傷つく相手もいない。カメラに映った面（床・壁・物の上）に、ペンキの絵を重ねるだけ。人に向けると、その手前に重なって見えることがある（2026-12-14 に実機の画像で確かめた） |
 | Violence | Realistic Violence | なし | 同上 |
 | Violence | Prolonged Graphic or Sadistic Realistic Violence | なし | 同上 |
 | Violence | Guns or Other Weapons | なし（下の「迷う所」を参照） | 画面に出る絵は、照準の丸（`plus.circle`）・丸いボタン・カメラの絵だけ。銃や武器の形のものは無い |
