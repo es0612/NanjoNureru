@@ -16,12 +16,13 @@
 
 ### 2. 端末に保存するもの
 
-次の 2 つだけを、お使いの端末の中に保存します。端末の外には送りません。
+次の 3 つだけを、お使いの端末の中に保存します。端末の外には送りません。
 
 - 自己ベスト（塗った面積）
 - 遊んだ回数
+- 遊んだ回の記録（遊び終わった日時と、塗った面積。最大 50 回）
 
-アプリを削除すると、どちらも消えます。
+アプリを削除すると、どれも消えます。
 
 ### 3. 画像の共有と保存
 
@@ -46,7 +47,7 @@
 
 サポート用のメール（`docs/privacy-policy.html` に書いてある）
 
-制定日: 2026年12月13日
+制定日: 2026年12月13日／改定日: 2026年12月19日（2. に「遊んだ回の記録」を足しました）
 
 ---
 
@@ -55,7 +56,7 @@
 | 本文 | コードの動き | 確かめ方 |
 |---|---|---|
 | カメラの映像は端末の外に送らない・保存しない | アプリのソースに通信の呼び出しが無い。外のライブラリは使っていない（自前の `PaintCore` だけ） | 通信の呼び出し（`grep -rn 'URLSession\|URLRequest\|NWConnection\|WKWebView\|import Network' App Packages` ）が 0 件。`http` が出るのは `AppInfo.swift` のポリシーの URL の 1 行だけで、これは利用者がリンクを押したときに Safari で開く（アプリ自身は通信しない）。2026-12-13 に流し直した。`project.yml` の packages |
-| 保存するのは自己ベストと遊んだ回数だけ | `BestScoreStore` が `UserDefaults` の `bestArea`・`playCount` に書く。ほかに `UserDefaults` を使う所は無い | `grep -rn UserDefaults App Packages` |
+| 保存するのは自己ベスト・遊んだ回数・遊んだ回の記録だけ（2026-12-19 に記録を足した） | `BestScoreStore` が `UserDefaults` の `bestArea`・`playCount`・`playHistory`（日時と面積の JSON。最大 50 件）に書く。ほかに `UserDefaults` を使う所は無い。端末の外へ送る所は無いので、App Store の「集めるデータ」は「なし」のまま、`PrivacyInfo.xcprivacy` も変えない | `grep -rn UserDefaults App Packages`（2026-12-19 に流し直し、`BestScoreStore.swift` だけ） |
 | 画像が外に出るのは、利用者が共有か保存を選んだときだけ | 「撮る」で作った画像はメモリの上だけ。`ShareLink`（iOS の共有シート）に渡す | `App/Share/SharePreview.swift`・`GameView.shoot()` |
 | 写真に追加する許可を求める | `NSPhotoLibraryAddUsageDescription`。Simulator で、1 回目の保存のときに許可の画面が出ることを確認 | `make sim-ui` |
 | 広告・計測なし | 広告や計測のライブラリを入れていない。申告ファイルも「追跡なし・集めるデータなし」 | `App/Resources/PrivacyInfo.xcprivacy` |
