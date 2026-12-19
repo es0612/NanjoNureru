@@ -11,7 +11,7 @@
 
 **Users**: ストアで落とす 1 人（遊んで、見せる）と、オーナー（名前・対応機種・公開を決める）。
 
-**Impact**: 画面の流れ（タイトル → スキャン → 60 秒 → 結果 → もう一回）は変えない。`PaintCore` に換算を 1 つ足し、`App/` に名前の定義とログの書き出しを足す。
+**Impact**: 画面の流れ（タイトル → スキャン → 60 秒 → 結果 → もう一回）は変えない。2026-12-19 に記録一覧（要件 13）を足し、タイトルから開く「きろく」の画面が 1 枚増える（流れの途中には入らない）。`PaintCore` に換算を 1 つ足し、`App/` に名前の定義とログの書き出しを足す。
 
 ### Goals
 - 要件 1〜12 を満たし、オーナーが「申請を出す」を選べる状態にする
@@ -19,7 +19,7 @@
 - 実機の確認を、Mac につながずにオーナーの好きな時にできる形にする
 
 ### Non-Goals
-- 対戦・LiDAR モード・広告・ランキング・英語・始まりと終わりの演出・遊び方の説明（要件 12.1）
+- 対戦・LiDAR モード・広告・Game Center・英語・始まりと終わりの演出・遊び方の説明（要件 12.1。端末の中の記録一覧は 2026-12-19 から範囲内＝要件 13）
 - メモリが増える原因を取り除くための描画の作り直し（原因が未確認のため。要件 8.6）
 - App Store Connect への入力・ビルドのアップロード・申請・push・merge（その時にオーナーへ聞く）
 
@@ -137,6 +137,8 @@ graph LR
 | 9.1〜9.5 | `store/` の文案とスクリーンショットの案 | 禁止語の `grep`、Apple のページを読んだ日付 |
 | 10.1〜10.5 | `Makefile`、`.device`、`.gitignore` | 端末 ID の `grep` が 0 件。`.device` が空のときと有るときの 2 回 |
 | 11.1〜11.7 | ブランチ `spike/ink-video`（merge しない）、`spike-ink-video.md` | 実機のログを `make judge-log` で判定 |
+| 13.1〜13.7 | `PaintCore.PlayHistory`・`BestScoreStore` の記録、`RecordsView`、`ResultView` の 1 行 | `PlayHistoryTests`・`BestScoreStoreTests`・`GameModelTests`、Simulator の画面（0 件・1 件・いっぱい） |
+| 13.8〜13.9 | この節の範囲、`store/privacy-policy.md`・`docs/privacy-policy.html` | `git diff --stat`、ポリシーの文とコードを照らす |
 | 12.1〜12.5 | この文書の Non-Goals、確認ページ | 各タスクの終わりに範囲の外の変更が無いかを `git diff --stat` で見る |
 
 ## Components and Interfaces
@@ -299,6 +301,11 @@ final class MetricsLog {
 - `scripts/test_judge_log.py`: `leftMB`・`gfxMB` がある行と無い行で、同じ判定になる
 - `Makefile`: `.device` が無いとき止まる → 書いた後は進む、の 2 回を続けて確かめる
 
+### 記録一覧のテスト（要件 13・2026-12-19）
+- `PlayHistoryTests`（Mac）: 上限で古い回が消える（50→51→52 件と 2 周目まで）・自己ベストの回は消えない・同じ面積は先の回が上・時計を戻しても「さいきん」は遊んだ順・順位（10 位以内／11 位以下で nil）・非数の面積は 0
+- `BestScoreStoreTests`（Mac）: 記録が新しいインスタンスでも残る・壊れたデータ（型違い・壊れた JSON・1 件だけ壊れた配列・上限より多い配列）を読んでも落ちず、次の回から書ける・ランキングの 1 位と自己ベストが同じ
+- `GameModelTests`（Simulator）: 結果 → もう一回 → 結果で 2 件・順位が付く
+
 ### Simulator での確認（Claude）
 - タイトルのリンク、スキャン画面の 1 行、結果画面の畳を画面に撮る。合図: `debugTitle`（タイトル）／`forceGame`（スキャン）／`forceGame debugReady`（スタートの前）／`forceGame debugResult`（結果。`debugZero` を足すと 0m²）／`forceGame debugShare`（共有のプレビュー）。合図が効くのは、起動して最初のゲーム画面だけ（2 周目は素のまま）。`debug…` の合図は Debug のビルドだけで効く（製品向けのビルドを `debugTitle` つきで起動し、「この端末では遊べません」が出ることを確認）。起動から 12 秒以上待って撮る（6 秒では起動画面の白が写った。2026-12-13）
 - `make sim-smoke` を、実機に渡す前に毎回
@@ -308,6 +315,60 @@ final class MetricsLog {
 - 「撮る → 共有 → 画像を保存」を **2 回続けて**。写真アプリに 2 枚入るか（2 回目で画面が閉じるという未確認の報告があるため）
 - 計測つきのビルドで 1 ラウンド遊ぶ（ログは後で Claude が取り出す）
 - 頼んだ日と判定が出た日を `.kiro/specs/room-paint/device-checks.md` に書く（要件 12.4）
+
+## 記録一覧（要件 13・2026-12-19 に足した）
+
+範囲はオーナーが issue 3 で決めた（端末の中の記録一覧を入れる・Game Center は入れない）。下の細部（件数・並び・文言）は Claude が決めたもので、オーナーの承認はまだ。
+
+### PaintCore
+
+#### PlayHistory（新規）
+```swift
+public struct PlayRecord: Codable, Equatable {
+    public let date: Date      // 表示にだけ使う
+    public let area: Float     // m²。非数・負の値は 0 にして残す
+    public var tatami: Float   // Tatami.count(squareMeters: area)。保存しない
+}
+public struct PlayHistory: Equatable {
+    public static let capacity = 50     // 残す回の上限
+    public static let rankingSize = 10  // ランキングに出す数。この 10 件は上限で消さない
+    public private(set) var records: [PlayRecord]  // 遊んだ順（古い方から）
+    public mutating func append(_ record: PlayRecord)
+    public var recent: [PlayRecord]     // 新しい順
+    public var ranking: [PlayRecord]    // 面積の大きい順。同じ面積は先に遊んだ回が上
+    public var rankOfLatest: Int?       // 最後に足した回の順位（1 から）。10 位より下・0 件なら nil
+}
+```
+- 並べ替えは「面積の大きい順、同じなら遊んだ順の早い方」。日時ではなく遊んだ順で比べるので、時計を戻されても並びは崩れない（要件 13.4・13.7）
+- 上限を超えたら、ランキング 10 件に入らない回のうち、いちばん古い回を 1 件消す（要件 13.2）。上位 10 件は残るので、ランキングの 1 位は自己ベストと同じ回になる
+- 0 m² の回も残す（遊んだ事実なので「さいきん」に出す。ランキングでは下に並ぶ）
+
+**上限を 50 件にした根拠**: 1 件は JSON で 50 バイト前後で、50 件でも約 2.5KB（UserDefaults に置く量として小さい）。家族で 1 日 5 回遊んで、約 10 日分の「さいきん」を振り返れる。上位 10 件は消えないので、何回遊んでもランキングは崩れない。数字は見積もりで、実際の遊ぶ回数は未確認。
+
+**畳の数を保存しない理由**: 面積から毎回同じ換算（1 畳 = 1.62 m²）で出せる。2 つ持つと食い違う恐れが出る。
+
+#### BestScoreStore（既存に足す）
+- `record(_ area: Float, at date: Date = Date()) -> Bool`: 今までどおり自己ベストと遊んだ回数を書き、同じ回を `PlayHistory` に足して、キー `playHistory` に JSON で書く
+- `history: PlayHistory`: キー `playHistory` を読む。読めない（型が違う・JSON が壊れている）ときは 0 件。配列の中の 1 件だけ壊れているときは、その 1 件だけを飛ばす。上限より多いときは読むときに削る（要件 13.6）
+- `replaceHistory(_:)`: Simulator の確認用（Debug の合図から呼ぶ）
+- 保存先は今までどおり UserDefaults だけ。`PrivacyInfo.xcprivacy` の申告（UserDefaults・`CA92.1`）は変わらない
+
+**前からの自己ベスト**: 記録一覧を足す前に遊んだ端末（オーナーの iPhone）では、自己ベストはあるのに記録は 0 件から始まる。ランキングの 1 位が「ベスト」より低く見えることがある。日時の分からない回を作り話で足すことはしない。v1 は未公開なので、影響はテストに使った端末だけ（決めておいたこと）
+
+### App
+- `GameModel.lastResult` に `rank: Int?` を足す。記録を書くのは今までどおり `tick` の 1 か所で、1 ラウンドに 1 回（要件 13.1）
+- `ResultView`: 「ベスト」の下に「きろく N い」（`rank` が nil なら出さない。要件 13.5）
+- `TitleView`: 「あそぶ」の下に「きろく」のボタン。押すとシートで `RecordsView`
+- `RecordsView`（新規）: 上に「ランキング／さいきん」の切り替え。各行は順位（ランキングのみ）・面積・畳・日時（`M/d HH:mm`）。0 件なら「まだ きろくが ありません」
+- 共有画像・ストアの文には順位を入れない（要件 13.8）
+
+### Simulator の合図（Debug のビルドだけ）
+- `debugRecords0`／`debugRecords1`／`debugRecordsFull`: 起動時に記録を 0 件・1 件・50 件に置き換える（`debugResult` を毎回流すと、`UserDefaults.standard` に記録が 1 件ずつ増えるため、前の状態に頼らない）
+- `debugOpenRecords`: 起動してすぐ「きろく」を開く（`simctl` では押せないため）
+
+### プライバシー
+- ポリシーの「端末に保存するもの」に「遊んだ回の記録（日時と面積。最大 50 回）」を足す（要件 13.9）。端末の外には送らないので、App Store の「集めるデータ」は「なし」のまま
+- 公開中のページ（`origin/gh-pages`）を書き換えるのはオーナーの許可の後。手元の `docs/privacy-policy.html` と `store/privacy-policy.md` だけを直す
 
 ## Security Considerations
 - カメラ映像は端末の外に出さない。足すログは数字だけで、Debug のビルドにしか入らない
