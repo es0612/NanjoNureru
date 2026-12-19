@@ -108,4 +108,14 @@ struct BestScoreStoreHistoryTests {
         d.set(try! JSONEncoder().encode(many), forKey: "playHistory")
         #expect(BestScoreStore(defaults: d).history.records.count == 50)
     }
+
+    @Test func replaceHistoryAlignsBestWithTopRecord() {
+        let s = BestScoreStore(defaults: makeDefaults())
+        s.record(9, at: t0)
+        s.replaceHistory(PlayHistory(records: [PlayRecord(date: t0, area: 2), PlayRecord(date: t0, area: 3)]))
+        #expect(s.best == 3)
+        s.replaceHistory(PlayHistory())
+        #expect(s.best == 0)
+        #expect(s.history.records.isEmpty)
+    }
 }

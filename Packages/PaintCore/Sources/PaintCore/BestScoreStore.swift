@@ -27,8 +27,10 @@ public final class BestScoreStore {
     }
 
     /// 記録を丸ごと置き換える（Simulator の確認用。Debug の起動の合図から呼ぶ）。
+    /// 画面の確認で食い違わないよう、自己ベストも記録の 1 位（0 件なら 0）に揃える。
     public func replaceHistory(_ history: PlayHistory) {
         save(history)
+        defaults.set(history.ranking.first?.area ?? 0, forKey: Key.best)
     }
 
     /// 1 ラウンドの結果を記録する。自己ベストを厳密に上回ったら更新して true を返す。
