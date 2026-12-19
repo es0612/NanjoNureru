@@ -1,0 +1,79 @@
+# 履歴の書き換え（2026-12-19）
+
+GitHub に上げる前に、`Makefile` の実機の ID（`DEVICE ?= …` の値）を、それが入っていた 15 コミットから消した（オーナーの決定 2026-12-19、Task 13.2）。値は空（`DEVICE ?=`）にした。最後のコミットの中身は、書き換えの前と同じ。
+
+このため、`main..feature/records-list` の 71 コミットの番号がすべて変わった。設計書・タスク・コミットメッセージに出てくる古い番号は、下の表で読み替える（左が古い番号、右が新しい番号）。
+
+```text
+8b2e342 8b2e342
+411fb5b 411fb5b
+ef06645 ef06645
+82a0fc3 651e7be
+7826d2a ada3387
+71f8aef dcb4f1e
+31b85f0 01c867b
+f5aa862 4b1db26
+5326fd6 414a6b7
+64f5e17 ddbf789
+8445e73 07c76c8
+34dcb71 4790ee2
+4de5cf7 ad722fa
+ee8ed6e 399c5b7
+3100e29 2d2fd8c
+1900a20 628b5fa
+0db6abc 37a393d
+ac856f4 70c169c
+7a6ea13 3a2c819
+78faa55 15bd806
+902c5e3 ac519c2
+6237392 ab3a936
+064de0b c4721a0
+a4cc42b 9b614f0
+395a901 20bbf24
+f21c5e5 edaa696
+baf4577 4852aa1
+02eb6c0 6046a7a
+dfc4a95 e3b7b89
+97bcf3f 6f97f08
+ce899e5 a53e919
+d96213b b08b0b5
+76d59f0 dcf7f62
+02b34a6 d9fc607
+e5ab105 20fc982
+35a5c55 a4bb88a
+f29f612 a7be0ec
+9fd6965 7e39b57
+1117cfe b06d54b
+25ec29e b17fc5f
+4fa6c8b eb63136
+a9934c5 51b2dc8
+e25dd54 d9f95ca
+97a14e8 746c5bd
+11c3252 eacd7c2
+392d289 0689dee
+04cc32f 908d881
+b7d8ffd 39e3384
+cd62c06 83426a1
+601b24f 1b718e6
+1f81789 8314613
+37215bd afd9bd9
+f908f3b 72e099b
+8da086f d15a9fe
+38f13f6 e6f0772
+a6c0dcf a3ebada
+b83352d e007870
+c80e370 9700baa
+404ca90 040172d
+5020b46 c65ef6b
+e5f9297 64a28e9
+3bcdb24 63097cd
+818dc08 8731a85
+c9db287 70807ae
+fb2e46e 33d5351
+8943c31 2942a74
+5793354 72f64f9
+42b9087 21769b8
+08da924 7eaafdb
+145091b 15f1745
+8c4b288 e050840
+```

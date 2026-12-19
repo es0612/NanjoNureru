@@ -6,7 +6,7 @@ iPhone 1 台・1 人で遊ぶ AR ゲームです。60 秒間、自分の部屋�
 - 設計: `.kiro/specs/room-paint/design.md`
 - 実装計画: `.kiro/specs/room-paint/tasks.md`
 - App Store に出す準備: `.kiro/specs/store-release-prep/`
-- 旧構想（2 台で対戦・2025 年）のコード: タグ `archive/ar-splatoon-game-v0`
+- 旧構想（2 台で対戦・2025 年）のコード: `main` の `353385c` まで（この版を入れる前の最後のコミット）
 
 ## 必要なもの
 - Xcode 26.6 以降、XcodeGen（`brew install xcodegen`）
