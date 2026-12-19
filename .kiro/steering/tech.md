@@ -4,7 +4,7 @@
 - 最低 iOS 18.0、iPhone のみ・縦向きのみ。Xcode 26.6 で開発
 - XcodeGen（`project.yml`）。`.xcodeproj` は生成物で git に入れない
 - ロジックはローカル SPM パッケージ `Packages/PaintCore`（AR に依存しない）。Mac の `swift test` で Swift Testing を走らせる
-- 外部ライブラリなし、ネットワーク通信なし。保存は `UserDefaults`（自己ベストと遊んだ回数だけ）
+- 外部ライブラリなし、ネットワーク通信なし。保存は `UserDefaults`（自己ベスト・遊んだ回数・遊んだ回の記録〔最大 50 回〕だけ）
 
 ## コマンド
 ```bash
