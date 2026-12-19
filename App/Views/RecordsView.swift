@@ -8,7 +8,13 @@ struct RecordsView: View {
 
     let history: PlayHistory
     let onClose: () -> Void
-    @State private var tab: Tab = .ranking
+    @State private var tab: Tab
+
+    init(history: PlayHistory, initialTab: Tab = .ranking, onClose: @escaping () -> Void) {
+        self.history = history
+        self.onClose = onClose
+        _tab = State(initialValue: initialTab)
+    }
 
     private static let dateFormat: DateFormatter = {
         let f = DateFormatter()

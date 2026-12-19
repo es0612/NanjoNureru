@@ -8,6 +8,7 @@ struct RootView: View {
     @State private var playing: Bool
     @State private var session = 0
     @State private var showingRecords: Bool
+    private var initialRecordsTab: RecordsView.Tab = .ranking
 
     init(startInGame: Bool = false) {
         let store = BestScoreStore()
@@ -18,6 +19,9 @@ struct RootView: View {
         _store = State(initialValue: store)
         _playing = State(initialValue: startInGame)
         _showingRecords = State(initialValue: openRecords)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("debugRecordsRecent") { initialRecordsTab = .recent }
+        #endif
     }
 
     var body: some View {
@@ -33,7 +37,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showingRecords) {
-            RecordsView(history: store.history) { showingRecords = false }
+            RecordsView(history: store.history, initialTab: initialRecordsTab) { showingRecords = false }
         }
     }
 }
@@ -41,7 +45,7 @@ struct RootView: View {
 #if DEBUG
 extension RootView {
     /// 画面の確認用（Debug のビルドだけ）: 記録を 0 件・1 件・50 件に置き換える（debugRecords0／1／Full）。
-    /// debugOpenRecords で、起動してすぐ「きろく」を開く（simctl では押せないため）。
+    /// debugOpenRecords で、起動してすぐ「きろく」を開く（simctl では押せないため）。debugRecordsRecent で「さいきん」から開く。
     /// 置き換えは、ゲーム画面が結果まで進む（debugResult）より前に済ませたいので、init で行う。
     /// 戻り値は「きろく」を開いて始めるか。
     private static var debugRecordsApplied = false
