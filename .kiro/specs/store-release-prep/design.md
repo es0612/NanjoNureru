@@ -364,7 +364,8 @@ public struct PlayHistory: Equatable {
 
 ### Simulator の合図（Debug のビルドだけ）
 - `debugRecords0`／`debugRecords1`／`debugRecordsFull`: 起動時に記録を 0 件・1 件・50 件に置き換える（`debugResult` を毎回流すと、`UserDefaults.standard` に記録が 1 件ずつ増えるため、前の状態に頼らない）
-- `debugOpenRecords`: 起動してすぐ「きろく」を開く（`simctl` では押せないため）
+- `debugOpenRecords`: 起動してすぐ「きろく」を開く（`simctl` では押せないため）。`debugRecordsRecent` を足すと「さいきん」から開く
+- 置き換えると自己ベストも記録の 1 位に揃える（画面の確認で食い違わないため）
 
 ### プライバシー
 - ポリシーの「端末に保存するもの」に「遊んだ回の記録（日時と面積。最大 50 回）」を足す（要件 13.9）。端末の外には送らないので、App Store の「集めるデータ」は「なし」のまま

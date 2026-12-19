@@ -411,20 +411,24 @@
   - _Requirements: 12.3_
 
 - [ ] 14. 端末の中の記録一覧（2026-12-19 に足した。issue 3 の決定 C。細部は未承認）
-- [ ] 14.1 記録を残し、並べる（先に落ちるテストを書く）
+- [x] 14.1 記録を残し、並べる（先に落ちるテストを書く）
   - 1 回ごとに日時と面積を UserDefaults に残す。上限 50 件、上位 10 件は消さない
   - 同じ面積は先の回が上。「さいきん」は遊んだ順（時計に頼らない）
   - 壊れたデータを読んでも落ちない。自己ベストと遊んだ回数は今のまま
+  - 状態（2026-12-19）: `PlayHistoryTests` 10 件・`BestScoreStoreHistoryTests` 7 件を先に書き、型が無くて落ちるのを見てから `PlayHistory`・`BestScoreStore` を足した。`make test-core` 71 件が緑。52 件まで進めても自己ベストの回が残る
   - _Requirements: 13.1, 13.2, 13.4, 13.6, 13.7_
 - [ ] 14.2 「きろく」画面と、結果画面の順位
   - タイトルから開く。ランキング（上位 10）とさいきんを切り替える。0 件の文言
   - 結果画面に「きろく N い」（10 位以内だけ）
+  - 状態（2026-12-19）: validating。Simulator では動いた（`GameModelTests` の 2 周目のテストを含め `make test-app` 33 件が緑）。実機と、文言・件数などの細部のオーナーの承認はまだ
   - _Requirements: 13.3, 13.5, 13.8_
 - [ ] 14.3 Simulator で 0 件・1 件・いっぱいを撮って読む
   - タイトル・きろく（2 つの切り替え）・結果（はじめての回・いっぱい＋1 回）を `build/records-review/` に撮る
   - `make test-core`・`make test-app`・`make sim-ui`・`make sim-smoke`・`make build`
+  - 状態（2026-12-19）: 14 枚を `build/records-review/` に撮り、読んで崩れが無いのを確かめた。`make sim-ui` は 1 回目に `ShareSaveUITests` が落ち（1 回目の保存で許可の画面が出ず、プレビューに戻らない）、2 回目は全部緑（写真 30 → 32）。共有の流れは今回触っていないが、落ちた原因は未確認。`make sim-smoke`・`make build` は緑
   - _Requirements: 13.3, 13.5_
 - [ ] 14.4 プライバシーポリシーの本文を動きに合わせる
   - 手元の `store/privacy-policy.md`・`docs/privacy-policy.html` を直す。公開中のページの書き換えはオーナーの許可の後
   - `PrivacyInfo.xcprivacy` と App Store の「集めるデータなし」が変わらないことを確かめる
+  - 状態（2026-12-19）: 手元の 2 つを直し、改定日を足した。公開中のページ（`origin/gh-pages`）はまだ古いまま（`make check-pages` は違いで止まるはず。未実行）。`PrivacyInfo.xcprivacy` は変えていない
   - _Requirements: 13.9_
