@@ -180,4 +180,20 @@ struct GameModelTests {
         #expect(r.splatMaterials.allSatisfy { $0.count == 4 })
         #expect(r.ballMaterials.count == 4)
     }
+
+    /// 1 ラウンドに 1 件だけ記録し、結果 → もう一回 → 結果の 2 周目にも順位が付く。
+    @Test func eachFinishedRoundIsRecordedOnceWithRank() {
+        let m = playingModel()
+        m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2)
+        m.tick(dt: 60)
+        m.tick(dt: 2)
+        #expect(m.store.history.records.count == 1)
+        #expect(m.lastResult?.rank == 1)
+        m.restart()
+        m.tick(dt: 60) // 2 周目は 1 発も当てない
+        #expect(m.store.history.records.count == 2)
+        #expect(m.lastResult?.rank == 2)
+        #expect(m.lastResult?.isNewBest == false)
+        #expect(m.store.history.ranking.first?.area == m.store.best)
+    }
 }

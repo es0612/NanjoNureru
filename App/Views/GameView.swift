@@ -55,6 +55,7 @@ struct GameView: View {
                 tatamiText: Tatami.text(squareMeters: model.lastResult?.area ?? model.area.squareMeters),
                 best: model.store.best,
                 isNewBest: model.lastResult?.isNewBest ?? false,
+                rank: model.lastResult?.rank,
                 acceptsInput: model.acceptsResultInput,
                 onShoot: shoot,
                 onAgain: {

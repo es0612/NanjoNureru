@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// タイトル画面。自己ベストと「あそぶ」。
+/// タイトル画面。自己ベストと「あそぶ」「きろく」。
 struct TitleView: View {
     let best: Float
     let onPlay: () -> Void
+    let onRecords: () -> Void
 
     var body: some View {
         VStack(spacing: 24) {
@@ -24,6 +25,14 @@ struct TitleView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .padding(.horizontal, 40)
+            Button(action: onRecords) {
+                Label("きろく", systemImage: "list.number")
+                    .font(.title3.bold())
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
             .controlSize(.large)
             .padding(.horizontal, 40)
             if let url = AppInfo.privacyPolicyURL {

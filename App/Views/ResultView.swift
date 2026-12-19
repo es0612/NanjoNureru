@@ -7,6 +7,8 @@ struct ResultView: View {
     let tatamiText: String
     let best: Float
     let isNewBest: Bool
+    /// 記録一覧での今回の順位。10 位より下なら nil で、出さない。
+    let rank: Int?
     /// 終わった瞬間のタップで押されないよう、少しの間ボタンを効かなくする。
     let acceptsInput: Bool
     let onShoot: () -> Void
@@ -28,6 +30,10 @@ struct ResultView: View {
                     .font(.title3.bold())
                 Text(String(format: "ベスト %.2f m²", best))
                     .font(.headline)
+                if let rank {
+                    Text("きろく \(rank) い")
+                        .font(.headline)
+                }
             }
             .monospacedDigit()
             .foregroundStyle(.white)
