@@ -48,6 +48,9 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices available | grep "$UDID"
 
+      - name: Test log scripts
+        run: make test-scripts
+
       - name: Test PaintCore
         run: |
           set -o pipefail
@@ -76,6 +79,21 @@ jobs:
             -destination "platform=iOS Simulator,id=$UDID" \
             -resultBundlePath "$RUNNER_TEMP/App.xcresult" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tail -n 200
+
+      # Debug 専用の部品を製品のコードが参照していると、ここだけが落ちる（テストは Debug で走るため）
+      - name: Build Release
+        if: always()
+        run: |
+          set -o pipefail
+          xcodebuild build -project RoomPaint.xcodeproj -scheme RoomPaint -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Release" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -n 60
+          APP="$RUNNER_TEMP/Release/Build/Products/Release-iphoneos/RoomPaint.app"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          # 計測の行と合図の名前が、製品のビルドに入っていないこと
+          for word in "[RP] fps=" fxCompare memDetail wallProbe; do
+            if grep -aqF -- "$word" "$APP/RoomPaint"; then echo "::error::Release に $word が残っている"; exit 1; fi
+          done
 
       # 合格の表示だけで判断しないよう、件数を出す（0 件なら落とす）
       - name: Summarize results
