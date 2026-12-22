@@ -23,6 +23,9 @@ make device-log ARGS="wallProbe"     # 立てかけるだけ。カメラの前�
 make probe-log                       # ↑ のログを読み、どの段（枚数・距離・倍率・撮影）で重くなったかを出す
 make device-log ARGS="memDetail"     # 手で遊ぶ。1 秒ごとに、メモリの内訳（Metal の確保・種類ごとの量）と AR の状態を [RPM] の行に残す（Debug のみ）
 make mem-log                         # ↑ のログを読み、増えた分が何のメモリかを出す
+make device-install PROBE=1          # 計測つきのビルドを入れる（Debug のみ）。ホーム画面から開いて 2 周遊ぶと、1 周目は画面の効果を切り、2 周目は前の設定で記録が残る
+make fx-log LOG=<ログ>               # ↑ のログ（make device-pull で取り出す）を読み、画面の効果を切ってメモリが減ったかを出す
+make test-scripts                    # ログを読むスクリプトのテストを全部
 make device-pull                     # 端末の中に残したログ（Debug のみ・新しい 10 本）を build/rp-logs/ に取り出す
 make judge-log FLAGS=--stationary    # ログを設計 §7 の物差しで判定（手で遊んだ回は FLAGS なし。LOG= で別のファイル）
                                      # 置きっぱなしの判定は 2・3 周目で読む（1 周目は、立てかける途中の動きが入る）

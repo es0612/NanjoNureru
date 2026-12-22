@@ -12,6 +12,8 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var resources: SplatResources?
     private let splatRoot = AnchorEntity(world: .zero)
     private var updateSub: Cancellable?
+    /// OS が端末に合わせて最初に入れた、画面の効果の設定。
+    private var baseRenderOptions: ARView.RenderOptions = []
 
     private let shotsPerSecond = 12.0
     private let spread: CGFloat = 22
@@ -48,7 +50,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var probeBase = SIMD3<Float>.zero
     private var probeRight = SIMD3<Float>(1, 0, 0)
     /// 計測用: 起動の合図 memDetail で、1 秒ごとに、メモリの内訳と AR の状態を [RPM] の行に出す（MemoryDetail）。
-    private let memDetail = ProcessInfo.processInfo.arguments.contains("memDetail")
+    private let memDetail = DebugFlags.has("memDetail")
+    /// 計測用: 起動の合図 fxCompare で、1 周目は要らない画面の効果を切り、2 周目からは前の設定に戻す（PaintRenderOptions）。
+    private let fxCompare = DebugFlags.has("fxCompare")
     private weak var coachingView: ARCoachingOverlayView?
     /// 着弾 1 発ごとの記録（[RPH] の行）。1 秒ぶんをためて、計測の行と一緒に出す。
     private var hitLines: [String] = []
@@ -68,7 +72,8 @@ final class PaintARController: NSObject, ARSessionDelegate {
         let view = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
         arView = view
         view.session.delegate = self
-        view.renderOptions.insert(.disableMotionBlur)
+        baseRenderOptions = view.renderOptions
+        applyRenderOptions(lap: model.lap)
         view.scene.addAnchor(splatRoot)
 
         let coaching = ARCoachingOverlayView()
@@ -105,12 +110,23 @@ final class PaintARController: NSObject, ARSessionDelegate {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
+    private func applyRenderOptions(lap: Int) {
+        #if DEBUG
+        let compare = fxCompare
+        #else
+        let compare = false
+        #endif
+        arView?.renderOptions = PaintRenderOptions.options(base: baseRenderOptions, lap: lap, compare: compare)
+    }
+
     /// もう一回の前に、置いたしぶきを消す。次のラウンドは色を変える。
     func clearSplats() {
         splatRoot.children.removeAll()
         density.reset()
         layerOffset = 0
         colorIndex += 1
+        // この後に model.restart() で次の周に入る。
+        applyRenderOptions(lap: model.lap + 1)
     }
 
     func snapshot(_ completion: @escaping (UIImage?) -> Void) {
@@ -370,11 +386,12 @@ final class PaintARController: NSObject, ARSessionDelegate {
             hitLines.removeAll(keepingCapacity: true)
         }
         emit(String(
-            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f surfaces=%d",
+            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f surfaces=%d lap=%d fx=%llu fxBase=%llu",
             frameCount, model.splatCount, "\(model.round.phase)", model.round.remaining,
             model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0,
             wallProbe ? probeWall.children.count : splatRoot.children.count,
-            leftMB, gfxMB, model.area.surfaceCount
+            leftMB, gfxMB, model.area.surfaceCount, model.lap,
+            UInt64(arView?.renderOptions.rawValue ?? 0), UInt64(baseRenderOptions.rawValue)
         ))
         if memDetail {
             // フレームは持ち続けない（この中で読むだけ）。

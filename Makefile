@@ -1,9 +1,11 @@
-.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log replay-hits probe-log mem-log check-pages
+.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log replay-hits probe-log mem-log fx-log test-scripts check-pages
 
 PROJECT = -project RoomPaint.xcodeproj -scheme RoomPaint
 # 端末の ID は git に入れない。未追跡のファイル .device に 1 行で書く。
 DEVICE ?= $(shell cat .device 2>/dev/null)
 DEVICE_DD = build/device
+# PROBE=1 で、ホーム画面から開くだけで計測（fxCompare・memDetail）が付くビルドにする
+PROBE_FLAGS = $(if $(PROBE),SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PLAY_PROBE')
 
 # Xcode プロジェクトを project.yml から作る
 generate:
@@ -19,7 +21,7 @@ test-app: generate
 
 # 実機向けにビルドする（端末は不要）
 build: generate
-	xcodebuild $(PROJECT) -destination 'generic/platform=iOS' -derivedDataPath $(DEVICE_DD) -allowProvisioningUpdates build
+	xcodebuild $(PROJECT) -destination 'generic/platform=iOS' -derivedDataPath $(DEVICE_DD) -allowProvisioningUpdates $(PROBE_FLAGS) build
 
 # 実機に渡す前に毎回: Simulator で起動して 10 秒生きているか
 sim-smoke: generate
@@ -74,6 +76,15 @@ probe-log:
 mem-log:
 	python3 -I -B scripts/test_mem_detail.py
 	python3 -I -B scripts/mem_detail.py $(or $(LOG),build/device.log)
+
+# 画面の効果を切った周と前の設定の周を比べる（make device-install PROBE=1 → 2 周遊ぶ → make device-pull）。
+fx-log:
+	python3 -I -B scripts/test_fx_compare.py
+	python3 -I -B scripts/fx_compare.py $(or $(LOG),build/device.log)
+
+# ログを読むスクリプトのテストを全部走らせる
+test-scripts:
+	@for t in scripts/test_*.py; do python3 -I -B $$t || exit 1; done
 
 # 公開するページ（docs/）に、埋めていない空き（【連絡先】など）が残っていないか、
 # 公開中の枝（origin/gh-pages）と同じ中身かを見る。違っていたら止まる（読むだけで、何も変えない）
