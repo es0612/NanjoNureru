@@ -20,6 +20,8 @@ Kiro-style Spec Driven Development implementation using claude code slash comman
 
 ## Development Guidelines
 - Think in English, but generate responses in Japanese (思考は英語、回答の生成は日本語で行うように)
+- 残りがないかを `grep` / `rg` で確かめるときは、パターンとパスを必ずクォートする。zsh では展開エラーで検索が空振りし、「残りなし」と読み違えやすい。0 件だったら、必ずある語で当たりが出ることを確かめてから結果を使う（2026-12-19）
+- 保存データを足すときは、自己ベストなどの古い値だけがあり、新しい履歴は 0 件の端末を前提に設計し、その食い違いをテストに入れる。日時の分からない過去の回を作って補わない（2026-12-19）
 
 ## Workflow
 
