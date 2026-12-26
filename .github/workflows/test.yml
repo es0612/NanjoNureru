@@ -1,0 +1,99 @@
+name: Unit Tests
+
+# PaintCore（swift test）とアプリのユニットテスト（scheme RoomPaint = AppTests）を流す。
+# Mac が無くても、クラウドのセッションや夜間タスクが PR の正しさを確かめられるようにするため。
+# UI テスト（scheme RoomPaintUITests）は遅いので流さない。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      # 同名シミュレータが複数あると name= 指定は曖昧になるため UDID で指定する
+      - name: Pick iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -I -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(rt):
+              m = re.search(r"iOS-(\d+)(?:-(\d+))?", rt)
+              return (int(m.group(1)), int(m.group(2) or 0)) if m else (-1, -1)
+          for runtime in sorted((r for r in devices if "iOS" in r), key=version, reverse=True):
+              for d in sorted(devices[runtime], key=lambda d: d["name"]):
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit(0)
+          sys.exit("no iPhone simulator found")
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep "$UDID"
+
+      - name: Test PaintCore
+        run: |
+          set -o pipefail
+          # PaintCore は macOS でも動く（platforms に .macOS(.v14)）。Makefile の test-core と同じ
+          swift test --package-path Packages/PaintCore 2>&1 | tee "$RUNNER_TEMP/core.log" | tail -n 80
+          # 0 件でも合格になるので、件数の行を出して確かめる（XCTest と Swift Testing の両方）
+          grep -E "Executed [0-9]+ tests?|Test run with [0-9]+ tests?" "$RUNNER_TEMP/core.log"
+          if ! grep -qE "Executed [1-9][0-9]* tests?|Test run with [1-9][0-9]* tests?" "$RUNNER_TEMP/core.log"; then
+            echo "::error::PaintCore のテストが 1 件も走っていない"; exit 1
+          fi
+
+      - name: Install XcodeGen
+        if: always()
+        run: brew install xcodegen
+
+      - name: Test app
+        if: always()
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -o pipefail
+          xcodegen generate
+          xcodebuild test \
+            -project RoomPaint.xcodeproj \
+            -scheme RoomPaint \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -resultBundlePath "$RUNNER_TEMP/App.xcresult" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -n 200
+
+      # 合格の表示だけで判断しないよう、件数を出す（0 件なら落とす）
+      - name: Summarize results
+        if: always()
+        run: |
+          total=0
+          for xr in "$RUNNER_TEMP"/*.xcresult; do
+            [ -d "$xr" ] || continue
+            line=$(xcrun xcresulttool get test-results summary --path "$xr" | python3 -I -c '
+          import json, sys
+          s = json.load(sys.stdin)
+          print(s.get("result"), s.get("passedTests", 0), s.get("failedTests", 0), s.get("skippedTests", 0))
+          for f in s.get("testFailures", []):
+              print("FAIL", f.get("testIdentifierString"), str(f.get("failureText"))[:300], file=sys.stderr)
+          ')
+            set -- $line
+            echo "$(basename "$xr" .xcresult): result=$1 passed=$2 failed=$3 skipped=$4"
+            total=$((total + $2 + $3))
+          done
+          echo "total ran: $total"
+          [ "$total" -gt 0 ]

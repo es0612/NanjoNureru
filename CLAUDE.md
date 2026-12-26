@@ -15,6 +15,7 @@ Kiro-style Spec Driven Development implementation using claude code slash comman
 **Specs** (`.kiro/specs/`) - Formalize development process for individual features
 
 ### Active Specifications
+- `store-release-prep`: v1.0 を App Store に出せる状態にする申請準備（2026-12-13 開始）
 - Check `.kiro/specs/` for active specifications
 - Use `/kiro:spec-status [feature-name]` to check progress
 
@@ -72,3 +73,7 @@ Managed by `/kiro:steering` command. Updates here reflect command changes.
 - **Conditional**: Loaded for specific file patterns (e.g., "*.test.js")
 - **Manual**: Reference with `@filename.md` syntax
 
+## 実機の値を扱うロジックのテスト方針
+
+- 実機のセンサー値（向き・位置・面積など）を受けて計算するロジックは、毎回ぴったり同じ入力だけでテストしない。向き・位置に揺れ（ノイズ）を入れた入力でも必ずテストする。揺れのない入力だけのテストは通っても、実機では重なりを取り除けず、面積が数倍に水増しされる不具合を見逃した（2026-12-06）。
+- 実機ログに「明らかに現実離れした数字」（例: 置きっぱなしで 7 m² 超）が出ていたら、テストが通っていてもその場で原因を調べる。ログを見ても気づけなかったことが、最終レビューで初めて見つかった（2026-12-06）。合否の線は `make judge-log` に置く（`.kiro/steering/tech.md`）。

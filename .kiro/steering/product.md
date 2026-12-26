@@ -1,21 +1,23 @@
 # Product Overview
 
-ARSplatoonGame is an iOS AR game inspired by Splatoon, where players compete in real-time ink-shooting battles using ARKit. The game features:
+RoomPaint（仮名）は、iPhone 1 台・1 人で遊ぶ AR ゲーム。60 秒間、現実の部屋の床と壁にインクを撃って塗り、塗った面積（m²）を競う。塗った部屋を撮って共有できる。
 
-- **AR-based gameplay**: Players use their device camera to view and interact with a virtual game field
-- **Local multiplayer**: One-on-one battles using Multipeer Connectivity for device-to-device communication
-- **Territory control**: Players shoot ink to claim territory, with the winner determined by coverage area
-- **Real-time scoring**: Live score calculation and game state synchronization between devices
+- 価値の一行: ストアで落とした 1 人が、自分の部屋を 60 秒インクで塗りまくって、その絵を人に見せたくなる。
+- 対象: 一般向け（キッズカテゴリーにしない）。日本語で全世界に配信。
+- 正本の設計: `.kiro/specs/room-paint/design.md`（承認済み 2026-12-06）。実装計画: `.kiro/specs/room-paint/tasks.md`。
 
-## Target Platform
-- iOS 17.0+ devices with ARKit support
-- iPhone-focused (TARGETED_DEVICE_FAMILY: "1")
-- Japanese language primary support (developmentLanguage: ja)
+## v1.0 で作るもの
+- スキャン → 60 秒のプレイ → 結果（m²・自己ベスト）→ もう一回
+- ARKit の平面検出（床・壁）だけを使う。LiDAR メッシュは使わない
+- 結果画面で部屋を撮って共有
 
-## Core Features
-- AR game field visualization and interaction
-- Ink shooting mechanics with 3D positioning
-- Real-time multiplayer synchronization
-- Score calculation based on territory coverage
-- Game session management with time limits
-- Player connection and matchmaking via local network
+## 作らないもの（v1.0）
+- 2 人対戦・通信、LiDAR モード、敵・アイテム・課金・広告・Game Center（ほかの人と競うランキング。端末の中の記録一覧は 2026-12-19 から v1.0 に入れる）、英語以外の多言語、周辺機能（地域別の色・RTL・バッテリー最適化など）
+
+## 守ること
+- 名前・見た目・文言・音はオリジナル。既存の有名ゲームの名前・キャラクター・用語を使わない
+- 1 ラウンドを遊び切れる前に、周辺機能を作らない
+- 実機で通していないものを「完了」と書かない
+
+## 経緯
+2025-08〜09 の旧構想（2 台で対戦）は、遊べる形になる前に範囲が広がって止まった。コードはタグ `archive/ar-splatoon-game-v0` に残してある。

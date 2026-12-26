@@ -93,3 +93,5 @@ iOSInjectionProject/
 # SwiftFormat and SwiftLint
 .swiftformat
 .swiftlint.yml
+# 実機の端末 ID（git に入れない）
+.device

@@ -1,65 +1,87 @@
-.PHONY: setup generate build test clean install-tools format dev test-quick create-package
+.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log replay-hits probe-log mem-log check-pages
 
-# 開発環境セットアップ
-setup: install-tools generate
+PROJECT = -project RoomPaint.xcodeproj -scheme RoomPaint
+# 端末の ID は git に入れない。未追跡のファイル .device に 1 行で書く。
+DEVICE ?= $(shell cat .device 2>/dev/null)
+DEVICE_DD = build/device
 
-# 必要なツールのインストール
-install-tools:
-	@echo "Installing development tools..."
-	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required but not installed. Please install Homebrew first."; exit 1; }
-	brew install xcodegen
-	brew install swiftformat
-	brew install swiftlint
-
-# Xcodeプロジェクトの生成
+# Xcode プロジェクトを project.yml から作る
 generate:
-	@echo "Generating Xcode project..."
 	xcodegen generate
 
-# プロジェクトのビルド
-build:
-	@echo "Building project..."
-	xcodebuild -scheme ARSplatoonGame -configuration Debug build
+# ロジック（PaintCore）のテストを Mac で走らせる
+test-core:
+	swift test --package-path Packages/PaintCore
 
-# テストの実行
-test:
-	@echo "Running tests..."
-	# SPMパッケージの高速テスト
-	cd Packages/Domain && swift test
-	cd Packages/Application && swift test
-	cd Packages/Infrastructure && swift test
-	# 統合テスト
-	xcodebuild test -scheme ARSplatoonGame -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+# アプリのテスト（このリポ専用の Simulator「RoomPaint Smoke」）
+test-app: generate
+	xcodebuild test $(PROJECT) -destination "id=$$(./scripts/sim-id.sh)" -derivedDataPath build/test
 
-# コードフォーマット
-format:
-	@echo "Formatting code..."
-	swiftformat Sources/ Packages/
-	swiftlint --fix
+# 実機向けにビルドする（端末は不要）
+build: generate
+	xcodebuild $(PROJECT) -destination 'generic/platform=iOS' -derivedDataPath $(DEVICE_DD) -allowProvisioningUpdates build
 
-# プロジェクトのクリーンアップ
-clean:
-	@echo "Cleaning project..."
-	rm -rf ARSplatoonGame.xcodeproj
-	rm -rf DerivedData
-	xcodebuild clean
+# 実機に渡す前に毎回: Simulator で起動して 10 秒生きているか
+sim-smoke: generate
+	./scripts/sim-smoke.sh
 
-# 新しいパッケージの作成
-create-package:
-	@read -p "Package name: " name; \
-	mkdir -p Packages/$$name/Sources/$$name; \
-	mkdir -p Packages/$$name/Tests/$${name}Tests; \
-	echo "// swift-tools-version: 5.9\nimport PackageDescription\n\nlet package = Package(\n    name: \"$$name\",\n    platforms: [.iOS(.v17)],\n    products: [\n        .library(name: \"$$name\", targets: [\"$$name\"])\n    ],\n    targets: [\n        .target(name: \"$$name\"),\n        .testTarget(name: \"$${name}Tests\", dependencies: [\"$$name\"])\n    ]\n)" > Packages/$$name/Package.swift
+# Simulator で画面を押して確かめる（2〜3 分）: 共有の「画像を保存」を 2 回・安全の一言が出る／消える／2 周目も出る
+sim-ui: generate
+	./scripts/sim-ui.sh
 
-# 開発サーバーの起動（ファイル監視）
-dev:
-	@echo "Starting development mode with file watching..."
-	@command -v fswatch >/dev/null 2>&1 || { echo "fswatch is required. Install with: brew install fswatch"; exit 1; }
-	fswatch -o Sources/ Packages/ | xargs -n1 -I{} make test-quick
+# 端末の ID が無ければ、作り方を出して止まる
+check-device:
+	@if [ -z "$(DEVICE)" ]; then \
+		echo "端末の ID がありません。次の 2 つで .device を作ってください（git には入りません）:"; \
+		echo "  xcrun devicectl list devices        # Identifier の列を見る"; \
+		echo "  echo <Identifier> > .device"; \
+		exit 1; \
+	fi
 
-# 高速テスト（SPMパッケージのみ）
-test-quick:
-	@echo "Running quick tests..."
-	@if [ -d "Packages/Domain" ]; then cd Packages/Domain && swift test; fi
-	@if [ -d "Packages/Application" ]; then cd Packages/Application && swift test; fi
-	@if [ -d "Packages/Infrastructure" ]; then cd Packages/Infrastructure && swift test; fi
+# ペアリング済みの iPhone に入れる
+device-install: check-device build
+	xcrun devicectl device install app --device $(DEVICE) $(DEVICE_DD)/Build/Products/Debug-iphoneos/RoomPaint.app
+
+# ロック解除を待って起動し、ログを build/device.log に残す（裏で走らせる）
+device-log: check-device
+	~/.claude/skills/ios-device-check/console-capture.sh $(DEVICE) com.asapapalab.RoomPaint build/device.log $(ARGS)
+
+# 端末の中に残したログ（Documents/rp-logs/。Debug のビルドだけ）を build/rp-logs/ に取り出す
+device-pull: check-device
+	mkdir -p build/rp-logs
+	@xcrun devicectl device copy from --device $(DEVICE) --domain-type appDataContainer \
+		--domain-identifier com.asapapalab.RoomPaint --source Documents/rp-logs --destination build/rp-logs \
+		|| { echo "取り出せませんでした。計測つきのビルド（Debug）を iPhone で 1 回も開いていないと、ログのフォルダがまだありません。"; \
+		     echo "iPhone がつながっていて、ロックが解除されているかも確かめてください。"; exit 1; }
+	@echo "新しい順に 3 本（判定は make judge-log LOG=<ファイル>）:"; ls -t build/rp-logs/*.log 2>/dev/null | head -3
+
+# 実機のログを設計 §7 の物差しで判定する（置きっぱなしの自動連射なら FLAGS=--stationary）
+judge-log:
+	python3 -I -B scripts/test_judge_log.py
+	python3 -I -B scripts/judge_log.py $(FLAGS) $(or $(LOG),build/device.log)
+
+# 実機の着弾の記録（[RPH] の行。Debug のビルドだけ）を、今の数え方で Mac で数え直す。
+# 数え方を変える前と後で同じログを流すと、同じ着弾で面積を比べられる
+replay-hits:
+	swift run --package-path Packages/PaintCore paint-replay $(or $(LOG),build/device.log)
+
+# 作りものの壁の計測（make device-log ARGS="wallProbe"）のログを読み、どの段で重くなったかを出す。
+probe-log:
+	python3 -I -B scripts/test_wall_probe.py
+	python3 -I -B scripts/wall_probe.py $(or $(LOG),build/device.log)
+
+# メモリの内訳つきのログ（make device-log ARGS="memDetail"）を読み、増えた分が何のメモリかを出す。
+mem-log:
+	python3 -I -B scripts/test_mem_detail.py
+	python3 -I -B scripts/mem_detail.py $(or $(LOG),build/device.log)
+
+# 公開するページ（docs/）に、埋めていない空き（【連絡先】など）が残っていないか、
+# 公開中の枝（origin/gh-pages）と同じ中身かを見る。違っていたら止まる（読むだけで、何も変えない）
+check-pages:
+	@if grep -n '【' docs/*.html; then echo "PAGES FAIL: 上の空きを埋めてから公開する"; exit 1; fi
+	@if git rev-parse -q --verify origin/gh-pages >/dev/null; then \
+		for f in index.html privacy-policy.html icon.png; do \
+			git show origin/gh-pages:$$f | cmp -s - docs/$$f || { echo "PAGES FAIL: docs/$$f が、公開中の枝（origin/gh-pages）と違う。docs を直したら枝にもコピーする"; exit 1; }; \
+		done; \
+	fi
+	@echo "PAGES OK"
