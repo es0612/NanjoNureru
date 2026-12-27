@@ -91,7 +91,7 @@ jobs:
           APP="$RUNNER_TEMP/Release/Build/Products/Release-iphoneos/RoomPaint.app"
           test -f "$APP/PrivacyInfo.xcprivacy"
           # 計測の行と合図の名前が、製品のビルドに入っていないこと
-          for word in "[RP] fps=" drawProbe memDetail wallProbe; do
+          for word in "[RP] fps=" memDetail wallProbe; do
             if grep -aqF -- "$word" "$APP/RoomPaint"; then echo "::error::Release に $word が残っている"; exit 1; fi
           done
 

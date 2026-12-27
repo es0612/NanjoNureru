@@ -34,37 +34,6 @@ final class SplatResources {
             }
         }
     }
-
-    #if DEBUG
-    /// 計測用: 半透明の合成をせず、模様の外を切り抜くだけの塗り方。
-    func cutoutMaterial(color: Int, pattern: Int) -> UnlitMaterial {
-        var material = splatMaterials[color][pattern]
-        // 切り抜きの線（opacityThreshold）は残す。
-        material.blending = .opaque
-        return material
-    }
-
-    /// 計測用: 1m 四方の板を、渡された置き方で並べて 1 つのメッシュにする。
-    static func mergedMesh(_ transforms: [Transform]) throws -> MeshResource {
-        let corners: [SIMD3<Float>] = [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], [-0.5, 0, -0.5]]
-        let uvs: [SIMD2<Float>] = [[0, 0], [1, 0], [1, 1], [0, 1]]
-        var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = []
-        var coordinates: [SIMD2<Float>] = [], indices: [UInt32] = []
-        for t in transforms {
-            let first = UInt32(positions.count)
-            positions += corners.map { t.translation + t.rotation.act($0 * t.scale) }
-            normals += Array(repeating: t.rotation.act([0, 1, 0]), count: corners.count)
-            coordinates += uvs
-            indices += [0, 1, 2, 0, 2, 3].map { first + $0 }
-        }
-        var descriptor = MeshDescriptor(name: "splats")
-        descriptor.positions = MeshBuffer(positions)
-        descriptor.normals = MeshBuffer(normals)
-        descriptor.textureCoordinates = MeshBuffer(coordinates)
-        descriptor.primitives = .triangles(indices)
-        return try .generate(from: [descriptor])
-    }
-    #endif
 }
 
 /// しぶき模様（白・透明背景）を CoreGraphics で描く。seed ごとに形が変わる。

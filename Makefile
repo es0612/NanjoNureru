@@ -1,10 +1,10 @@
-.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log replay-hits probe-log mem-log draw-log test-scripts check-pages
+.PHONY: generate test-core test-app build sim-smoke sim-ui check-device device-install device-log device-pull judge-log replay-hits probe-log mem-log test-scripts check-pages
 
 PROJECT = -project RoomPaint.xcodeproj -scheme RoomPaint
 # 端末の ID は git に入れない。未追跡のファイル .device に 1 行で書く。
 DEVICE ?= $(shell cat .device 2>/dev/null)
 DEVICE_DD = build/device
-# PROBE=1 で、ホーム画面から開くだけで計測（drawProbe・memDetail）が付くビルドにする
+# PROBE=1 で、ホーム画面から開くだけで計測（memDetail）が付くビルドにする
 PROBE_FLAGS = $(if $(PROBE),SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PLAY_PROBE')
 
 # Xcode プロジェクトを project.yml から作る
@@ -76,11 +76,6 @@ probe-log:
 mem-log:
 	python3 -I -B scripts/test_mem_detail.py
 	python3 -I -B scripts/mem_detail.py $(or $(LOG),build/device.log)
-
-# 2 周目の「描き方の比べ」を読み、メモリが戻らない描き方を探す（make device-install PROBE=1 → 2 周遊ぶ → make device-pull）。
-draw-log:
-	python3 -I -B scripts/test_draw_probe.py
-	python3 -I -B scripts/draw_probe.py $(or $(LOG),build/device.log)
 
 # ログを読むスクリプトのテストを全部走らせる
 test-scripts:
