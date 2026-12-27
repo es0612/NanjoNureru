@@ -51,7 +51,7 @@ enum MemoryDetail {
     }
 
     /// ログに出す 1 行。5MB 以上の種類を、大きい順に 8 つまで。
-    static func logLine(track: String, planes: Int, anchors: Int, features: Int, coaching: Bool) -> String {
+    static func logLine(track: String, planes: Int, anchors: Int, features: Int, coaching: Bool, kinds: String) -> String {
         let start = CFAbsoluteTimeGetCurrent()
         let tags = residentByTag()
             .filter { $0.mb >= 5 }
@@ -60,10 +60,19 @@ enum MemoryDetail {
             .joined(separator: ",")
         let walkMs = (CFAbsoluteTimeGetCurrent() - start) * 1000
         return String(
-            format: "[RPM] mtlMB=%.0f track=%@ planes=%d anchors=%d feat=%d coach=%d thermal=%d walkMs=%.1f tags=%@",
+            format: "[RPM] mtlMB=%.0f track=%@ planes=%d anchors=%d feat=%d coach=%d thermal=%d walkMs=%.1f kinds=%@ tags=%@",
             metalMB, track, planes, anchors, features, coaching ? 1 : 0,
-            ProcessInfo.processInfo.thermalState.rawValue, walkMs, tags.isEmpty ? "none:0" : tags
+            ProcessInfo.processInfo.thermalState.rawValue, walkMs, kinds, tags.isEmpty ? "none:0" : tags
         )
+    }
+
+    /// アンカーの種類ごとの数。床や壁より多いアンカーが何かを見る（2026-12-27 に、床や壁 28 個に対して 154 個あった）。
+    static func kinds(of anchors: [ARAnchor]) -> String {
+        guard !anchors.isEmpty else { return "none:0" }
+        return Dictionary(grouping: anchors) { String(describing: type(of: $0)) }
+            .map { "\($0.key):\($0.value.count)" }
+            .sorted()
+            .joined(separator: ",")
     }
 
     static func name(of tracking: ARCamera.TrackingState) -> String {

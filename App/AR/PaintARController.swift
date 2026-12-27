@@ -51,8 +51,12 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var probeRight = SIMD3<Float>(1, 0, 0)
     /// 計測用: 起動の合図 memDetail で、1 秒ごとに、メモリの内訳と AR の状態を [RPM] の行に出す（MemoryDetail）。
     private let memDetail = DebugFlags.has("memDetail")
-    /// 計測用: 起動の合図 fxCompare で、1 周目は要らない画面の効果を切り、2 周目からは前の設定に戻す（PaintRenderOptions）。
-    private let fxCompare = DebugFlags.has("fxCompare")
+    /// 計測用: 起動の合図 drawProbe で、2 周目からは、1 周目のしぶきを、描き方を変えながら出し直す（PaintCore の DrawProbe）。
+    private let drawProbe = DebugFlags.has("drawProbe")
+    /// 今の段の番号。描き方の比べをしていないときは -1。
+    private var drawStage = -1
+    /// 1 周目に置いたしぶき（場所・色・模様）。
+    private var firstLapSplats: [(transform: Transform, color: Int, pattern: Int)] = []
     private weak var coachingView: ARCoachingOverlayView?
     /// 着弾 1 発ごとの記録（[RPH] の行）。1 秒ぶんをためて、計測の行と一緒に出す。
     private var hitLines: [String] = []
@@ -73,7 +77,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
         arView = view
         view.session.delegate = self
         baseRenderOptions = view.renderOptions
-        applyRenderOptions(lap: model.lap)
+        view.renderOptions = PaintRenderOptions.options(base: baseRenderOptions)
         view.scene.addAnchor(splatRoot)
 
         let coaching = ARCoachingOverlayView()
@@ -110,23 +114,15 @@ final class PaintARController: NSObject, ARSessionDelegate {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
-    private func applyRenderOptions(lap: Int) {
-        #if DEBUG
-        let compare = fxCompare
-        #else
-        let compare = false
-        #endif
-        arView?.renderOptions = PaintRenderOptions.options(base: baseRenderOptions, lap: lap, compare: compare)
-    }
-
     /// もう一回の前に、置いたしぶきを消す。次のラウンドは色を変える。
     func clearSplats() {
         splatRoot.children.removeAll()
         density.reset()
         layerOffset = 0
         colorIndex += 1
-        // この後に model.restart() で次の周に入る。
-        applyRenderOptions(lap: model.lap + 1)
+        #if DEBUG
+        drawStage = -1
+        #endif
     }
 
     func snapshot(_ completion: @escaping (UIImage?) -> Void) {
@@ -142,6 +138,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
         model.tick(dt: dt)
         driveAutoFire(dt: dt)
         updateAim()
+        driveDrawProbe()
 
         guard model.isFiring, model.round.acceptsHits else {
             fireAccumulator = 0
@@ -188,6 +185,10 @@ final class PaintARController: NSObject, ARSessionDelegate {
         shotCount += 1
         if shotCount % 3 == 1 { sounds.play(.shot) }
 
+        #if DEBUG
+        // 描き方の比べの間は、当たり判定だけ続け、弾は「弾だけ」の段でだけ出す。
+        if drawStage >= 0, DrawProbe.stages[drawStage] != .balls { return }
+        #endif
         let color = colorIndex % SplatResources.palette.count
         let ball = ModelEntity(mesh: resources.ballMesh, materials: [resources.ballMaterials[color]])
         let down = arView.cameraTransform.matrix.columns.1
@@ -215,7 +216,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
                 lap: lap, remaining: Float(self.model.round.remaining), position: hit.position, normal: normal,
                 camera: camera, size: size, estimated: hit.estimated, placed: admitted
             ).logLine)
-            if self.noSplatsAfterFirstLap, lap >= 1 { return }
+            if self.noSplatsAfterFirstLap || self.drawProbe, lap >= 1 { return }
             #endif
             guard admitted else { return }
             self.placeSplat(at: hit.position, normal: normal, size: size, color: color)
@@ -237,8 +238,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
     }
 
     private func placeSplat(at position: SIMD3<Float>, normal: SIMD3<Float>, size: Float, color: Int) {
-        guard let resources, let material = resources.splatMaterials[color].randomElement() else { return }
-        let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
+        guard let resources else { return }
+        let pattern = Int.random(in: 0 ..< SplatResources.patternCount)
+        let splat = ModelEntity(mesh: resources.splatMesh, materials: [resources.splatMaterials[color][pattern]])
         let side = size * HitRecord.visualScalePerSize
         splat.scale = SIMD3(side, 1, side)
         let align = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: normal)
@@ -247,6 +249,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
         layerOffset = layerOffset > 0.003 ? 0 : layerOffset + 0.00004
         splat.position = position + normal * (0.003 + layerOffset)
         splatRoot.addChild(splat)
+        #if DEBUG
+        if drawProbe, model.lap == 0 { firstLapSplats.append((splat.transform, color, pattern)) }
+        #endif
     }
 
     // MARK: - ARSessionDelegate
@@ -364,6 +369,26 @@ final class PaintARController: NSObject, ARSessionDelegate {
         #endif
     }
 
+    /// 描き方の比べを進める。2 周目からの周の時計で段を選び、替わったときだけ出し直す。
+    private func driveDrawProbe() {
+        #if DEBUG
+        guard drawProbe, model.lap >= 1, model.round.phase == .playing, let arView, let resources else { return }
+        let index = DrawProbe.stageIndex(at: Round.duration - model.round.remaining)
+        guard index != drawStage else { return }
+        drawStage = index
+        let kind = DrawProbe.stages[index]
+        splatRoot.children.removeAll()
+        let options = PaintRenderOptions.options(base: baseRenderOptions)
+        arView.renderOptions = kind == .noHDR ? options.union(.disableHDR) : options
+        switch kind {
+        case .none, .balls: break
+        case .play, .noHDR: showFirstLapSplats { resources.splatMaterials[$0][$1] }
+        case .cutout: showFirstLapSplats { resources.cutoutMaterial(color: $0, pattern: $1) }
+        case .merged: showMergedFirstLapSplats()
+        }
+        #endif
+    }
+
     private func logMetrics(dt: TimeInterval) {
         #if DEBUG
         frameCount += 1
@@ -386,12 +411,13 @@ final class PaintARController: NSObject, ARSessionDelegate {
             hitLines.removeAll(keepingCapacity: true)
         }
         emit(String(
-            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f surfaces=%d lap=%d fx=%llu fxBase=%llu",
+            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f surfaces=%d lap=%d fx=%llu fxBase=%llu stage=%d draw=%@ seen=%d",
             frameCount, model.splatCount, "\(model.round.phase)", model.round.remaining,
             model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0,
             wallProbe ? probeWall.children.count : splatRoot.children.count,
             leftMB, gfxMB, model.area.surfaceCount, model.lap,
-            UInt64(arView?.renderOptions.rawValue ?? 0), UInt64(baseRenderOptions.rawValue)
+            UInt64(arView?.renderOptions.rawValue ?? 0), UInt64(baseRenderOptions.rawValue),
+            drawStage, (drawStage >= 0 ? DrawProbe.stages[drawStage] : .play).rawValue, seenFirstLapSplats()
         ))
         if memDetail {
             // フレームは持ち続けない（この中で読むだけ）。
@@ -399,12 +425,14 @@ final class PaintARController: NSObject, ARSessionDelegate {
             let track = frame.map { MemoryDetail.name(of: $0.camera.trackingState) } ?? "none"
             let planes = planeIDs.count
             let anchors = frame?.anchors.count ?? 0
+            let kinds = MemoryDetail.kinds(of: frame?.anchors ?? [])
             let features = frame?.rawFeaturePoints?.points.count ?? 0
             let coaching = coachingView?.isActive ?? false
             // 数えるのは別のスレッドで（画面を止めない）。行は、数え終わってから出す。
             MemoryDetail.queue.async { [weak self] in
                 let line = MemoryDetail.logLine(
-                    track: track, planes: planes, anchors: anchors, features: features, coaching: coaching
+                    track: track, planes: planes, anchors: anchors, features: features, coaching: coaching,
+                    kinds: kinds
                 )
                 DispatchQueue.main.async { self?.emit(line) }
             }
@@ -415,6 +443,43 @@ final class PaintARController: NSObject, ARSessionDelegate {
     }
 
     #if DEBUG
+    /// 1 周目のしぶきを、同じ場所に、渡された塗り方で 1 枚ずつ出す。
+    private func showFirstLapSplats(material: (_ color: Int, _ pattern: Int) -> UnlitMaterial) {
+        guard let resources else { return }
+        for s in firstLapSplats {
+            let splat = ModelEntity(mesh: resources.splatMesh, materials: [material(s.color, s.pattern)])
+            splat.transform = s.transform
+            splatRoot.addChild(splat)
+        }
+    }
+
+    /// 1 周目のしぶきを、色と模様ごとに 1 つのメッシュにまとめて出す（塗り方は今と同じ）。
+    private func showMergedFirstLapSplats() {
+        guard let resources else { return }
+        for (key, group) in Dictionary(grouping: firstLapSplats, by: { [$0.color, $0.pattern] }) {
+            do {
+                let mesh = try SplatResources.mergedMesh(group.map(\.transform))
+                splatRoot.addChild(ModelEntity(mesh: mesh, materials: [resources.splatMaterials[key[0]][key[1]]]))
+            } catch {
+                emit("[RPD] merged failed")
+            }
+        }
+    }
+
+    /// 描き方の比べの間、1 周目のしぶきの場所が、今の画面にいくつ入っているか（何も出さない段でも数える）。
+    private func seenFirstLapSplats() -> Int {
+        guard drawStage >= 0, let arView else { return 0 }
+        let camera = arView.cameraTransform
+        let forward = -camera.matrix.columns.2
+        return firstLapSplats.filter { s in
+            let away = s.transform.translation - camera.translation
+            // 後ろにある点も画面の座標に写ることがあるので、前にあるものだけを見る。
+            guard simd_dot(away, SIMD3(forward.x, forward.y, forward.z)) > 0,
+                  let point = arView.project(s.transform.translation) else { return false }
+            return arView.bounds.contains(point)
+        }.count
+    }
+
     /// 計測の行を、標準出力と端末の中のファイルの両方に出す。
     private func emit(_ line: String) {
         print(line)
