@@ -1,5 +1,7 @@
 import ARKit
 import Foundation
+import Metal
+import PaintCore
 import RealityKit
 import Testing
 @testable import RoomPaint
@@ -39,12 +41,35 @@ struct ARConfigurationTests {
     }
 }
 
-struct LightProbeFixTests {
-    @Test func 選んだ方法を覚えて次の起動でも使う() throws {
+@MainActor
+struct AllocationLogTests {
+    /// 差し込んだ後も Metal の確保が普通に使え、大きい画像の確保と解放が 1 行ずつ出る。
+    @Test func 大きな画像の確保と解放を書く() async throws {
+        var lines: [String] = []
+        AllocationLog.install { lines.append($0) }
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba16Float, width: 1234, height: 1000, mipmapped: false
+        )
+        descriptor.storageMode = .private
+        autoreleasepool {
+            let texture = device.makeTexture(descriptor: descriptor)
+            #expect(texture?.width == 1234)
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        let mine = lines.filter { $0.contains("size=1234x1000x1") }
+        #expect(mine.contains { $0.contains("[RPA] alloc kind=tex") })
+        #expect(mine.contains { $0.contains("[RPA] free kind=tex") })
+    }
+}
+
+@MainActor
+struct RenderScaleTests {
+    @Test func AR画面の細かさは上限に収まる() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
-        #expect(LightProbeFix.current(arguments: [], defaults: defaults) == .asIs)
-        #expect(LightProbeFix.current(arguments: ["light=remove"], defaults: defaults) == .remove)
-        #expect(LightProbeFix.current(arguments: [], defaults: defaults) == .remove)
-        #expect(LightProbeFix.current(arguments: ["light=まちがい"], defaults: defaults) == .remove)
+        let controller = PaintARController(model: GameModel(store: BestScoreStore(defaults: defaults)))
+        let view = controller.makeView()
+        defer { controller.stop() }
+        #expect(view.contentScaleFactor <= PaintRenderOptions.maxScale)
     }
 }
