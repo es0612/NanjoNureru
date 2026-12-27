@@ -45,7 +45,7 @@ final class SplatResources {
     }
 
     /// 計測用: 1m 四方の板を、渡された置き方で並べて 1 つのメッシュにする。
-    @MainActor static func mergedMesh(_ transforms: [Transform]) throws -> MeshResource {
+    static func mergedMesh(_ transforms: [Transform]) throws -> MeshResource {
         let corners: [SIMD3<Float>] = [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], [-0.5, 0, -0.5]]
         let uvs: [SIMD2<Float>] = [[0, 0], [1, 0], [1, 1], [0, 1]]
         var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = []
