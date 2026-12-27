@@ -75,14 +75,3 @@ struct AllocationLogTests {
         #expect(mine.contains { $0.contains("[RPA] free kind=tex") })
     }
 }
-
-@MainActor
-struct RenderScaleTests {
-    @Test func AR画面の細かさは上限に収まる() throws {
-        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
-        let controller = PaintARController(model: GameModel(store: BestScoreStore(defaults: defaults)))
-        let view = controller.makeView()
-        defer { controller.stop() }
-        #expect(view.contentScaleFactor <= PaintRenderOptions.maxScale)
-    }
-}

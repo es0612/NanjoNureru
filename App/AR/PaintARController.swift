@@ -77,7 +77,6 @@ final class PaintARController: NSObject, ARSessionDelegate {
         view.session.delegate = self
         baseRenderOptions = view.renderOptions
         view.renderOptions = PaintRenderOptions.options(base: baseRenderOptions)
-        limitRenderScale()
         view.scene.addAnchor(splatRoot)
 
         let coaching = ARCoachingOverlayView()
@@ -124,12 +123,6 @@ final class PaintARController: NSObject, ARSessionDelegate {
         return config
     }
 
-    /// 描く細かさを、上限までに抑える。画面に付いた後に OS が端末の値へ戻すことがあるので、毎フレーム見る。
-    private func limitRenderScale() {
-        guard let arView, arView.contentScaleFactor > PaintRenderOptions.maxScale else { return }
-        arView.contentScaleFactor = PaintRenderOptions.maxScale
-    }
-
     /// もう一回の前に、置いたしぶきを消す。次のラウンドは色を変える。
     func clearSplats() {
         splatRoot.children.removeAll()
@@ -146,7 +139,6 @@ final class PaintARController: NSObject, ARSessionDelegate {
     // MARK: - 毎フレーム
 
     private func tick(dt: TimeInterval) {
-        limitRenderScale()
         logMetrics(dt: dt)
         if driveWallProbe(dt: dt) { return }
         model.tick(dt: dt)
