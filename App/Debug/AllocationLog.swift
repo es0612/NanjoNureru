@@ -202,7 +202,8 @@ enum AllocationLog {
     private static func caller() -> String {
         Thread.callStackSymbols.dropFirst(5).prefix(10).map { symbol in
             let parts = symbol.split(separator: " ", omittingEmptySubsequences: true)
-            return parts.count > 3 ? "\(parts[1]):\(parts[3].prefix(90))" : String(symbol.prefix(60))
+            // 実機では関数名の代わりに部品の番号が出るので、位置の数字も残す（同じ番号の部品がある Mac で、名前に戻せる）。
+            return parts.count > 5 ? "\(parts[1]):\(parts[3].prefix(90))+\(parts[5])" : String(symbol.prefix(60))
         }.joined(separator: "<")
     }
 

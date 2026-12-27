@@ -199,7 +199,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
         if shotCount % 3 == 1 { sounds.play(.shot) }
 
         let color = colorIndex % SplatResources.palette.count
-        let ball = ModelEntity(mesh: resources.ballMesh, materials: [resources.ballMaterials[color]])
+        let ball = PaintRenderOptions.shadowless(ModelEntity(mesh: resources.ballMesh, materials: [resources.ballMaterials[color]]))
         let down = arView.cameraTransform.matrix.columns.1
         ball.position = camera - SIMD3(down.x, down.y, down.z) * 0.08
         splatRoot.addChild(ball)
@@ -248,7 +248,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
 
     private func placeSplat(at position: SIMD3<Float>, normal: SIMD3<Float>, size: Float, color: Int) {
         guard let resources, let material = resources.splatMaterials[color].randomElement() else { return }
-        let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
+        let splat = PaintRenderOptions.shadowless(ModelEntity(mesh: resources.splatMesh, materials: [material]))
         let side = size * HitRecord.visualScalePerSize
         splat.scale = SIMD3(side, 1, side)
         let align = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: normal)
@@ -350,7 +350,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
                 for i in step.add {
                     let s = splats[i]
                     let material = resources.splatMaterials[0][s.pattern % SplatResources.patternCount]
-                    let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
+                    let splat = PaintRenderOptions.shadowless(ModelEntity(mesh: resources.splatMesh, materials: [material]))
                     splat.scale = SIMD3(s.size * stage.scale, 1, s.size * stage.scale)
                     splat.orientation = faceCamera * simd_quatf(angle: s.twist, axis: SIMD3<Float>(0, 1, 0))
                     // 遊びと同じように、板を少しずつ浮かせて重ねる。

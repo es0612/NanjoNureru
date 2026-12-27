@@ -21,6 +21,19 @@ struct PaintRenderOptionsTests {
     }
 }
 
+@MainActor
+struct ShadowlessTests {
+    /// 影の画像がしぶきの数だけ積み上がらないよう、しぶきと弾は影なしで置く。
+    @Test func 影を落とさず受けもしない() throws {
+        let entity = PaintRenderOptions.shadowless(ModelEntity())
+        let grounding = try #require(entity.components[GroundingShadowComponent.self])
+        #expect(!grounding.castsShadow)
+        #expect(!grounding.receivesShadow)
+        let light = try #require(entity.components[DynamicLightShadowComponent.self])
+        #expect(!light.castsShadow)
+    }
+}
+
 struct DebugFlagsTests {
     @Test func 計測用のビルドでは内訳の合図だけが付く() {
         #expect(DebugFlags.has("memDetail", arguments: [], probeBuild: true))
