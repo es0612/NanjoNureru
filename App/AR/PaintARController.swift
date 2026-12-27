@@ -51,6 +51,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var probeRight = SIMD3<Float>(1, 0, 0)
     /// 計測用: 起動の合図 memDetail で、1 秒ごとに、メモリの内訳と AR の状態を [RPM] の行に出す（MemoryDetail）。
     private let memDetail = DebugFlags.has("memDetail")
+    /// 計測用: まわりの光の画像を増やさない方法（LightProbeFix）。
+    private let lightFix = LightProbeFix.current()
+    private var reruns = 0
     private weak var coachingView: ARCoachingOverlayView?
     /// 着弾 1 発ごとの記録（[RPH] の行）。1 秒ぶんをためて、計測の行と一緒に出す。
     private var hitLines: [String] = []
@@ -95,6 +98,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
         UIApplication.shared.isIdleTimerDisabled = true
 
         view.session.run(Self.makeConfiguration())
+        #if DEBUG
+        if lightFix == .fixed { useFixedLight() }
+        #endif
         return view
     }
 
@@ -108,9 +114,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
 
     /// AR の設定。床と壁を探すだけにする。
     ///
-    /// まわりの光を写した画像（AREnvironmentProbeAnchor）は作らせない。しぶきは光の影響を受けない塗りなので要らない。
-    /// 指定していなかったときは、歩くほど増えて 1 周で 60 個を超えていた（2026-12-27 の実機）。
-    /// しぶきが出ている間だけ画像系のメモリが大きく増える件の、いちばんの候補。
+    /// まわりの光を写した画像（AREnvironmentProbeAnchor）は要らない（しぶきは光の影響を受けない塗り）。
+    /// none は既定と同じ値。指定していなかった実機でも、歩くほど増えて 1 周で約 60 個になった（2026-12-27）ので、
+    /// 書くだけで止まるかは未確認。止め方は LightProbeFix で比べる。
     static func makeConfiguration() -> ARWorldTrackingConfiguration {
         let config = ARWorldTrackingConfiguration()
         config.planeDetection = [.horizontal, .vertical]
@@ -257,6 +263,11 @@ final class PaintARController: NSObject, ARSessionDelegate {
     func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
         for case let plane as ARPlaneAnchor in anchors { planeIDs.insert(plane.identifier) }
         model.surfacesChanged(planeCount: planeIDs.count)
+        #if DEBUG
+        if lightFix == .remove {
+            for case let probe as AREnvironmentProbeAnchor in anchors { session.remove(anchor: probe) }
+        }
+        #endif
     }
 
     func session(_ session: ARSession, didRemove anchors: [ARAnchor]) {
@@ -390,6 +401,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
             leftMB, gfxMB, model.area.surfaceCount, model.lap,
             UInt64(arView?.renderOptions.rawValue ?? 0), UInt64(baseRenderOptions.rawValue)
         ))
+        rerunWithoutProbesIfNeeded()
         if memDetail {
             // フレームは持ち続けない（この中で読むだけ）。
             let frame = arView?.session.currentFrame
@@ -397,13 +409,15 @@ final class PaintARController: NSObject, ARSessionDelegate {
             let planes = planeIDs.count
             let anchors = frame?.anchors.count ?? 0
             let kinds = MemoryDetail.kinds(of: frame?.anchors ?? [])
+            let running = (arView?.session.configuration as? ARWorldTrackingConfiguration)?.environmentTexturing.rawValue
+            let light = "\(lightFix.rawValue) env=\(running ?? -1) reruns=\(reruns)"
             let features = frame?.rawFeaturePoints?.points.count ?? 0
             let coaching = coachingView?.isActive ?? false
             // 数えるのは別のスレッドで（画面を止めない）。行は、数え終わってから出す。
             MemoryDetail.queue.async { [weak self] in
                 let line = MemoryDetail.logLine(
                     track: track, planes: planes, anchors: anchors, features: features, coaching: coaching,
-                    kinds: kinds
+                    kinds: kinds, light: light
                 )
                 DispatchQueue.main.async { self?.emit(line) }
             }
@@ -414,6 +428,35 @@ final class PaintARController: NSObject, ARSessionDelegate {
     }
 
     #if DEBUG
+    /// 計測用: 灰色 1 色の光を渡す。
+    private func useFixedLight() {
+        Task { @MainActor [weak self] in
+            do {
+                let context = CGContext(
+                    data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                )
+                context?.setFillColor(gray: 0.5, alpha: 1)
+                context?.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
+                guard let image = context?.makeImage() else { return }
+                let light = try await EnvironmentResource(equirectangular: image)
+                self?.arView?.environment.lighting.resource = light
+                self?.emit("[RPL] fixed light set")
+            } catch {
+                self?.emit("[RPL] fixed light failed")
+            }
+        }
+    }
+
+    /// 計測用: 動いている設定が none でなければ、none で動かし直す（1 秒に 1 回、5 回まで）。
+    private func rerunWithoutProbesIfNeeded() {
+        guard lightFix == .rerun, reruns < 5, let session = arView?.session,
+              let config = session.configuration as? ARWorldTrackingConfiguration,
+              config.environmentTexturing != .none else { return }
+        reruns += 1
+        session.run(Self.makeConfiguration())
+    }
+
     /// 計測の行を、標準出力と端末の中のファイルの両方に出す。
     private func emit(_ line: String) {
         print(line)

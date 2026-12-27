@@ -51,7 +51,9 @@ enum MemoryDetail {
     }
 
     /// ログに出す 1 行。5MB 以上の種類を、大きい順に 8 つまで。
-    static func logLine(track: String, planes: Int, anchors: Int, features: Int, coaching: Bool, kinds: String) -> String {
+    static func logLine(
+        track: String, planes: Int, anchors: Int, features: Int, coaching: Bool, kinds: String, light: String
+    ) -> String {
         let start = CFAbsoluteTimeGetCurrent()
         let tags = residentByTag()
             .filter { $0.mb >= 5 }
@@ -60,9 +62,9 @@ enum MemoryDetail {
             .joined(separator: ",")
         let walkMs = (CFAbsoluteTimeGetCurrent() - start) * 1000
         return String(
-            format: "[RPM] mtlMB=%.0f track=%@ planes=%d anchors=%d feat=%d coach=%d thermal=%d walkMs=%.1f kinds=%@ tags=%@",
+            format: "[RPM] mtlMB=%.0f track=%@ planes=%d anchors=%d feat=%d coach=%d thermal=%d walkMs=%.1f light=%@ kinds=%@ tags=%@",
             metalMB, track, planes, anchors, features, coaching ? 1 : 0,
-            ProcessInfo.processInfo.thermalState.rawValue, walkMs, kinds, tags.isEmpty ? "none:0" : tags
+            ProcessInfo.processInfo.thermalState.rawValue, walkMs, light, kinds, tags.isEmpty ? "none:0" : tags
         )
     }
 

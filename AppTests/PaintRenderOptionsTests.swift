@@ -1,4 +1,5 @@
 import ARKit
+import Foundation
 import RealityKit
 import Testing
 @testable import RoomPaint
@@ -35,5 +36,15 @@ struct ARConfigurationTests {
         let config = PaintARController.makeConfiguration()
         #expect(config.planeDetection == [.horizontal, .vertical])
         #expect(config.environmentTexturing == .none)
+    }
+}
+
+struct LightProbeFixTests {
+    @Test func 選んだ方法を覚えて次の起動でも使う() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        #expect(LightProbeFix.current(arguments: [], defaults: defaults) == .asIs)
+        #expect(LightProbeFix.current(arguments: ["light=remove"], defaults: defaults) == .remove)
+        #expect(LightProbeFix.current(arguments: [], defaults: defaults) == .remove)
+        #expect(LightProbeFix.current(arguments: ["light=まちがい"], defaults: defaults) == .remove)
     }
 }
