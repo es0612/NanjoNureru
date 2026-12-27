@@ -31,6 +31,7 @@ enum AllocationLog {
             hookHeap(of: object)
         }
         hookBuffer(type)
+        hookOthers(type)
         emit("[RPA] installed device=\(NSStringFromClass(type))")
     }
 
@@ -73,6 +74,53 @@ enum AllocationLog {
         method_setImplementation(method, imp_implementationWithBlock(block))
     }
 
+    private typealias BytesIMP = @convention(c) (AnyObject, Selector, UnsafeRawPointer, UInt, UInt) -> UnsafeRawPointer?
+    private typealias BytesBlock = @convention(block) (AnyObject, UnsafeRawPointer, UInt, UInt) -> UnsafeRawPointer?
+    private typealias NoCopyIMP = @convention(c) (AnyObject, Selector, UnsafeRawPointer, UInt, UInt, AnyObject?) -> UnsafeRawPointer?
+    private typealias NoCopyBlock = @convention(block) (AnyObject, UnsafeRawPointer, UInt, UInt, AnyObject?) -> UnsafeRawPointer?
+    private typealias SurfaceIMP = @convention(c) (AnyObject, Selector, AnyObject, AnyObject, UInt) -> UnsafeRawPointer?
+    private typealias SurfaceBlock = @convention(block) (AnyObject, AnyObject, AnyObject, UInt) -> UnsafeRawPointer?
+
+    private static func object(_ made: UnsafeRawPointer) -> AnyObject {
+        Unmanaged<AnyObject>.fromOpaque(made).takeUnretainedValue()
+    }
+
+    /// ほかの入口。中で別の入口を呼んでも、record が同じものを 2 回数えない。
+    private static func hookOthers(_ type: AnyClass) {
+        hookDescriptor(type, "newBufferWithDescriptor:") { record($0, kind: "buf") }
+        hookDescriptor(type, "newSharedTextureWithDescriptor:") { record($0, kind: "tex") }
+        let bytes = NSSelectorFromString("newBufferWithBytes:length:options:")
+        if let method = class_getInstanceMethod(type, bytes) {
+            let original = unsafeBitCast(method_getImplementation(method), to: BytesIMP.self)
+            let block: BytesBlock = { target, pointer, length, options in
+                let made = original(target, bytes, pointer, length, options)
+                if let made { record(object(made), kind: "buf") }
+                return made
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+        let noCopy = NSSelectorFromString("newBufferWithBytesNoCopy:length:options:deallocator:")
+        if let method = class_getInstanceMethod(type, noCopy) {
+            let original = unsafeBitCast(method_getImplementation(method), to: NoCopyIMP.self)
+            let block: NoCopyBlock = { target, pointer, length, options, done in
+                let made = original(target, noCopy, pointer, length, options, done)
+                if let made { record(object(made), kind: "nocopy") }
+                return made
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+        let surface = NSSelectorFromString("newTextureWithDescriptor:iosurface:plane:")
+        if let method = class_getInstanceMethod(type, surface) {
+            let original = unsafeBitCast(method_getImplementation(method), to: SurfaceIMP.self)
+            let block: SurfaceBlock = { target, descriptor, io, plane in
+                let made = original(target, surface, descriptor, io, plane)
+                if let made { record(object(made), kind: "iosurf") }
+                return made
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+    }
+
     /// まとめた置き場（heap）の中に作る画像も読む。置き場の種類ごとに 1 回だけ差し込む。
     private static func hookHeap(of heap: AnyObject) {
         guard let type = object_getClass(heap) else { return }
@@ -106,21 +154,32 @@ enum AllocationLog {
 
     private static var tokenKey: UInt8 = 0
 
+    #if targetEnvironment(simulator)
+    private static let simulated = true
+    #else
+    private static let simulated = false
+    #endif
+
     /// counts が false のものは、置き場の側で数えてあるので、合計には足さない。
     private static func record(_ object: AnyObject, kind: String, counts: Bool = true) {
+        guard objc_getAssociatedObject(object, &tokenKey) == nil else { return }
         var bytes = 0
         var detail = ""
         if let texture = object as? MTLTexture {
             bytes = texture.allocatedSize
+            // Simulator は大きさを 0 と返すので、1 画素 8 バイトとみなす（実機の memoryless の 0 はそのまま）。
+            if simulated {
+                bytes = texture.width * texture.height * texture.depth * texture.arrayLength * texture.sampleCount * 8
+            }
             detail = "size=\(texture.width)x\(texture.height)x\(texture.depth) array=\(texture.arrayLength)"
                 + " type=\(texture.textureType.rawValue) fmt=\(texture.pixelFormat.rawValue)"
                 + " samples=\(texture.sampleCount) mips=\(texture.mipmapLevelCount)"
                 + " storage=\(texture.storageMode.rawValue) usage=\(texture.usage.rawValue)"
         } else if let heap = object as? MTLHeap {
-            bytes = heap.currentAllocatedSize
+            bytes = simulated ? heap.size : heap.currentAllocatedSize
             detail = "heapType=\(heap.type.rawValue) storage=\(heap.storageMode.rawValue)"
         } else if let buffer = object as? MTLBuffer {
-            bytes = buffer.allocatedSize
+            bytes = simulated ? buffer.length : buffer.allocatedSize
             detail = "storage=\(buffer.storageMode.rawValue)"
         }
         let mb = Double(bytes) / 1_048_576
