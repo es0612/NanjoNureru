@@ -23,7 +23,7 @@ enum PaintRenderOptions {
     /// 何もしないと、RealityKit が物ごとに影の画像（512x512 の束）を作り、しぶきが増えるほど積み上がって減らない。
     /// 実機の 1 周で、画像系のメモリの増え 795MB のうち 776MB がこの束だった（2026-12-27。影の画像だと見ているのは、
     /// 画像の形式からの照合）。画面全体の `disableGroundingShadows` では止まらない。
-    @MainActor static func shadowless(_ entity: ModelEntity) -> ModelEntity {
+    static func shadowless(_ entity: ModelEntity) -> ModelEntity {
         #if DEBUG
         // 計測用: 起動の合図 keepShadow で、直す前と同じ状態にして比べる。
         if DebugFlags.has("keepShadow") { return entity }
