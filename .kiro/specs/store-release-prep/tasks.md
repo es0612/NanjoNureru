@@ -500,8 +500,9 @@
   - 状態（2026-12-19）: 14 枚を `build/records-review/` に撮り、読んで崩れが無いのを確かめた。`make sim-ui` は 3 回流して 1 回目だけ `ShareSaveUITests` が落ちた（ログでは、保存を押した後 5 秒待っても許可の画面が見つからず、その後 20 秒プレビューの「共有」が押せる状態に戻らなかった。許可の画面が遅れて出た可能性があるが未確認）。2・3 回目は全部緑（3 回目は `RecordsUITests` を含む 6 件、写真 32 → 34）。共有の流れは今回触っていない。`make sim-smoke`・`make build` は緑
   - 状態（2026-12-27、d778f0f）: `test-core` 71・`test-app` 40・`sim-smoke` 6 項目・Release ビルドが緑。`sim-ui` は 3 回中 1 回目だけ `ShareSaveUITests` が落ちた。録画では、「画像を保存」を押した後も共有シートが開いたままで、許可の画面は出ていない。シートの準備の前に押した見込み（未確認）
   - _Requirements: 13.3, 13.5_
-- [ ] 14.4 プライバシーポリシーの本文を動きに合わせる
+- [x] 14.4 プライバシーポリシーの本文を動きに合わせる
   - 手元の `store/privacy-policy.md`・`docs/privacy-policy.html` を直す。公開中のページの書き換えはオーナーの許可の後
   - `PrivacyInfo.xcprivacy` と App Store の「集めるデータなし」が変わらないことを確かめる
   - 状態（2026-12-19）: 手元の 2 つを直し、改定日を足した。公開中のページ（`origin/gh-pages`）はまだ古いまま（`make check-pages` は違いで止まるはず。未実行）。`PrivacyInfo.xcprivacy` は変えていない
+  - 2026-12-28: オーナーの許可（「TestFlight まで進める」）で、公開中のページを今の本文に替えた。改定日は公開した日に合わせた
   - _Requirements: 13.9_
