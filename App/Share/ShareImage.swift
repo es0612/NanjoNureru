@@ -13,7 +13,8 @@ enum ShareImage {
             let bandHeight = size.height * 0.14
             let band = CGRect(x: 0, y: size.height - bandHeight, width: size.width, height: bandHeight)
             UIColor.black.withAlphaComponent(0.55).setFill()
-            ctx.fill(band)
+            // 重ね方を書かないと、写真を置き換えて帯の所だけ透けた画像になる（2026-12-28 の実機）。
+            ctx.fill(band, blendMode: .normal)
 
             let areaFont = UIFont.systemFont(ofSize: bandHeight * 0.32, weight: .heavy)
             let subFont = UIFont.systemFont(ofSize: bandHeight * 0.17, weight: .bold)

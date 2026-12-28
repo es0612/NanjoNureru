@@ -12,6 +12,8 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var resources: SplatResources?
     private let splatRoot = AnchorEntity(world: .zero)
     private var updateSub: Cancellable?
+    /// OS が端末に合わせて最初に入れた、画面の効果の設定。
+    private var baseRenderOptions: ARView.RenderOptions = []
 
     private let shotsPerSecond = 12.0
     private let spread: CGFloat = 22
@@ -48,7 +50,9 @@ final class PaintARController: NSObject, ARSessionDelegate {
     private var probeBase = SIMD3<Float>.zero
     private var probeRight = SIMD3<Float>(1, 0, 0)
     /// 計測用: 起動の合図 memDetail で、1 秒ごとに、メモリの内訳と AR の状態を [RPM] の行に出す（MemoryDetail）。
-    private let memDetail = ProcessInfo.processInfo.arguments.contains("memDetail")
+    private let memDetail = DebugFlags.has("memDetail")
+    /// 計測用: 起動の合図 allocLog で、Metal の大きな確保と解放を [RPA] の行に出す（AllocationLog）。
+    private let allocLog = DebugFlags.has("allocLog")
     private weak var coachingView: ARCoachingOverlayView?
     /// 着弾 1 発ごとの記録（[RPH] の行）。1 秒ぶんをためて、計測の行と一緒に出す。
     private var hitLines: [String] = []
@@ -65,10 +69,14 @@ final class PaintARController: NSObject, ARSessionDelegate {
         case .denied, .restricted: model.cameraDenied = true
         default: break
         }
+        #if DEBUG
+        if allocLog { AllocationLog.install { [weak self] in self?.emit($0) } }
+        #endif
         let view = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
         arView = view
         view.session.delegate = self
-        view.renderOptions.insert(.disableMotionBlur)
+        baseRenderOptions = view.renderOptions
+        view.renderOptions = PaintRenderOptions.options(base: baseRenderOptions)
         view.scene.addAnchor(splatRoot)
 
         let coaching = ARCoachingOverlayView()
@@ -91,9 +99,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
         // スキャン中は画面に触らないことが多いので、遊んでいる間は自動ロックしない。
         UIApplication.shared.isIdleTimerDisabled = true
 
-        let config = ARWorldTrackingConfiguration()
-        config.planeDetection = [.horizontal, .vertical]
-        view.session.run(config)
+        view.session.run(Self.makeConfiguration())
         return view
     }
 
@@ -103,6 +109,18 @@ final class PaintARController: NSObject, ARSessionDelegate {
         updateSub = nil
         arView?.session.pause()
         UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    /// AR の設定。床と壁を探すだけにする。
+    ///
+    /// まわりの光を写した画像（AREnvironmentProbeAnchor）は要らない（しぶきは光の影響を受けない塗り）。
+    /// none は既定と同じ値で、書いても歩くほど増える。取り除いてもメモリは減らなかったので、そのままにしている
+    /// （2026-12-27 の実機）。
+    static func makeConfiguration() -> ARWorldTrackingConfiguration {
+        let config = ARWorldTrackingConfiguration()
+        config.planeDetection = [.horizontal, .vertical]
+        config.environmentTexturing = .none
+        return config
     }
 
     /// もう一回の前に、置いたしぶきを消す。次のラウンドは色を変える。
@@ -173,7 +191,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
         if shotCount % 3 == 1 { sounds.play(.shot) }
 
         let color = colorIndex % SplatResources.palette.count
-        let ball = ModelEntity(mesh: resources.ballMesh, materials: [resources.ballMaterials[color]])
+        let ball = PaintRenderOptions.shadowless(ModelEntity(mesh: resources.ballMesh, materials: [resources.ballMaterials[color]]))
         let down = arView.cameraTransform.matrix.columns.1
         ball.position = camera - SIMD3(down.x, down.y, down.z) * 0.08
         splatRoot.addChild(ball)
@@ -222,7 +240,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
 
     private func placeSplat(at position: SIMD3<Float>, normal: SIMD3<Float>, size: Float, color: Int) {
         guard let resources, let material = resources.splatMaterials[color].randomElement() else { return }
-        let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
+        let splat = PaintRenderOptions.shadowless(ModelEntity(mesh: resources.splatMesh, materials: [material]))
         let side = size * HitRecord.visualScalePerSize
         splat.scale = SIMD3(side, 1, side)
         let align = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: normal)
@@ -324,7 +342,7 @@ final class PaintARController: NSObject, ARSessionDelegate {
                 for i in step.add {
                     let s = splats[i]
                     let material = resources.splatMaterials[0][s.pattern % SplatResources.patternCount]
-                    let splat = ModelEntity(mesh: resources.splatMesh, materials: [material])
+                    let splat = PaintRenderOptions.shadowless(ModelEntity(mesh: resources.splatMesh, materials: [material]))
                     splat.scale = SIMD3(s.size * stage.scale, 1, s.size * stage.scale)
                     splat.orientation = faceCamera * simd_quatf(angle: s.twist, axis: SIMD3<Float>(0, 1, 0))
                     // 遊びと同じように、板を少しずつ浮かせて重ねる。
@@ -370,11 +388,13 @@ final class PaintARController: NSObject, ARSessionDelegate {
             hitLines.removeAll(keepingCapacity: true)
         }
         emit(String(
-            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f surfaces=%d",
+            format: "[RP] fps=%d splats=%d phase=%@ remaining=%.1f area=%.2f footMB=%.0f shots=%d misses=%d firing=%d placed=%d leftMB=%.0f gfxMB=%.0f surfaces=%d lap=%d fx=%llu fxBase=%llu scale=%.2f",
             frameCount, model.splatCount, "\(model.round.phase)", model.round.remaining,
             model.area.squareMeters, footMB, shots, misses, model.isFiring ? 1 : 0,
             wallProbe ? probeWall.children.count : splatRoot.children.count,
-            leftMB, gfxMB, model.area.surfaceCount
+            leftMB, gfxMB, model.area.surfaceCount, model.lap,
+            UInt64(arView?.renderOptions.rawValue ?? 0), UInt64(baseRenderOptions.rawValue),
+            Double(arView?.contentScaleFactor ?? 0)
         ))
         if memDetail {
             // フレームは持ち続けない（この中で読むだけ）。
@@ -382,12 +402,14 @@ final class PaintARController: NSObject, ARSessionDelegate {
             let track = frame.map { MemoryDetail.name(of: $0.camera.trackingState) } ?? "none"
             let planes = planeIDs.count
             let anchors = frame?.anchors.count ?? 0
+            let kinds = MemoryDetail.kinds(of: frame?.anchors ?? [])
             let features = frame?.rawFeaturePoints?.points.count ?? 0
             let coaching = coachingView?.isActive ?? false
             // 数えるのは別のスレッドで（画面を止めない）。行は、数え終わってから出す。
             MemoryDetail.queue.async { [weak self] in
                 let line = MemoryDetail.logLine(
-                    track: track, planes: planes, anchors: anchors, features: features, coaching: coaching
+                    track: track, planes: planes, anchors: anchors, features: features, coaching: coaching,
+                    kinds: kinds
                 )
                 DispatchQueue.main.async { self?.emit(line) }
             }

@@ -64,4 +64,15 @@ struct ShareImageTests {
         #expect(top[0] > 240 && top[1] < 15)
         #expect(band != top)
     }
+
+    /// 帯は写真を暗くするだけで、透けない（透けると、送った先の背景の色が出る）。
+    @Test func bandDarkensPhotoWithoutTransparency() {
+        let photo = solid(.red, size: CGSize(width: 500, height: 1000))
+        let out = ShareImage.compose(photo: photo, areaText: "2.35 m² 塗った", subText: nil, title: "なまえ", hint: nil)
+        let scale = Int(out.scale)
+        // 文字の無い左の端で見る。
+        let band = pixel(out, x: 4 * scale, y: 960 * scale)
+        #expect(band[3] == 255)
+        #expect((90 ... 140).contains(band[0]))
+    }
 }
