@@ -75,4 +75,4 @@
 - 作り方: `swift store/screenshots/compose.swift build/store-shots/final 170 <画像 4 枚>`。1320 × 2868 と 1206 × 2622 の 2 組。sRGB・透明なしを確かめた
 - 直した 2 つ（共有画像の帯・「タイトルへ」）は、実機の画面で直っていた。撮影した 1 周は平均 60.3fps・画像系の最大 116MB
 - 未確認: App Store Connect が受け付けるか／必須の大きさが 2 組のどちらか（入力の画面で確かめる）
-- 状態: オーナーが選ぶ前（validating）
+- 状態: 2026-12-28 にオーナーが「この 4 枚で進める」と決定。App Store Connect への入力はまだ
