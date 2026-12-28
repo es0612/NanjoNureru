@@ -1,6 +1,6 @@
 # App Store Connect に入れるものの一覧（2026-12-28 の案）
 
-状態: validating。まだ何も入れていない。オーナーが一覧を見て OK を出してから入れ、画面で読み戻す。
+状態: 2026-12-28 14:41（日本時間）に 1.0 (1) を審査へ提出し、「審査待ち」を確認。オーナーの OK で一覧のとおり入れ、読み戻した。公開は、通った後にオーナーへ聞く。
 アプリ ID 6852934495、版 1.0、ビルド 1（main の 5accc2d）。登録と TestFlight への配信は済み。
 
 | 項目 | 入れるもの | 根拠 |
@@ -40,3 +40,12 @@
 > Privacy: Camera images are processed only on the device and are never sent. The app saves only the best score, the number of rounds, and a list of up to 50 rounds, all on the device. A picture leaves the app only when the user chooses to share or save it.
 >
 > External services: None. The app uses only Apple frameworks (ARKit, RealityKit, AVFoundation). There are no third-party SDKs, servers, analytics, ads, payments, or AI services. The app works the same in every region, and its interface is in Japanese. There are no in-app purchases.
+
+## 入れて分かったこと（2026-12-28）
+
+- キーワードは `keywords_chars.txt`（65 文字）で通った。必須の画像は 1206 × 2622 で、1320 × 2868 は任意だった（両方入れた）
+- 年齢区分は 4+。Mac と Apple Vision Pro での配信は最初からオンだったのでオフにした（iPhone だけのアプリ。アップロードの後の ITMS-90984 も同じ話）
+- プライバシーの「公開」は、回答が正確なことへの同意を伴う。次からは一覧に書いて、一緒に聞く
+- 審査の欄は「動画を付ける → メモを書く → 保存」の順にする。動画を付けると、保存前のメモが元に戻った
+- 審査メモの末尾に、付けた動画が直前の版の収録であることを足した
+- 未確認: 韓国の分類番号が要るか（提出の途中では聞かれなかった）
