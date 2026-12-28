@@ -49,8 +49,9 @@ struct ResultView: View {
             .controlSize(.large)
             HStack(spacing: 16) {
                 Button("タイトルへ", action: onTitle)
-                    .buttonStyle(.bordered)
-                    .tint(.white)
+                    // 明るい壁の上でも読めるよう、濃い地に白い文字にする。
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color(white: 0.2))
                 Button("もう一回", action: onAgain)
                     .buttonStyle(.borderedProminent)
             }
