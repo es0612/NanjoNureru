@@ -7,6 +7,8 @@ struct TitleView: View {
     let onPlay: () -> Void
     let onRecords: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         ViewThatFits(in: .vertical) {
             VStack(spacing: 0) {
@@ -27,7 +29,8 @@ struct TitleView: View {
 
     private var controls: some View {
         VStack(spacing: 16) {
-            Text("60 秒で 部屋をどれだけ塗れる？")
+            // 大きい文字では 1 行に入らないので、言葉の切れ目で折り返す
+            Text(typeSize.isAccessibilitySize ? "60 秒で 部屋を\nどれだけ塗れる？" : "60 秒で 部屋をどれだけ塗れる？")
                 .font(AppFont.black(18, relativeTo: .headline))
                 .multilineTextAlignment(.center)
             if best > 0 {

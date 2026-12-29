@@ -25,7 +25,6 @@ struct ResultView: View {
             content(matsHeight: 84)
             ScrollView { content(matsHeight: 84) }
         }
-        .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.ink.opacity(0.4).ignoresSafeArea())
         .disabled(!acceptsInput)
@@ -45,6 +44,8 @@ struct ResultView: View {
         }
         .padding(.bottom, 16)
         .frame(maxWidth: 520)
+        // 余白はスクロールの内側に置く（外側だと、「しん きろく！」のしぶきが枠で切れる）
+        .padding(.horizontal, 20)
     }
 
     private var newBestBadge: some View {
