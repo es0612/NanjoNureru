@@ -12,7 +12,8 @@ final class GameModel {
     private(set) var area = PaintedArea()
     private(set) var splatCount = 0
     /// rank は記録一覧での今回の順位（10 位より下なら nil）。
-    private(set) var lastResult: (area: Float, isNewBest: Bool, rank: Int?)?
+    /// previousBest は、この回を記録する前のベスト（まだ無ければ 0）。
+    private(set) var lastResult: (area: Float, isNewBest: Bool, rank: Int?, previousBest: Float)?
 
     /// 長押し中か（画面のボタンから）。
     var isFiring = false
@@ -43,8 +44,9 @@ final class GameModel {
         guard !wasFinished, round.phase == .finished else { return }
         isFiring = false
         let painted = area.squareMeters
+        let previousBest = store.best
         let isNewBest = store.record(painted)
-        lastResult = (painted, isNewBest, store.history.rankOfLatest)
+        lastResult = (painted, isNewBest, store.history.rankOfLatest, previousBest)
         onFinish?()
     }
 

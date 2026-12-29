@@ -39,6 +39,8 @@ struct RootView: View {
         .sheet(isPresented: $showingRecords) {
             RecordsView(history: store.history, initialTab: initialRecordsTab) { showingRecords = false }
         }
+        // 畳の明るい地に濃い文字の画面だけなので、端末が暗い表示でも明るいまま出す
+        .preferredColorScheme(.light)
     }
 }
 

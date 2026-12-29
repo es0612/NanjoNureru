@@ -24,4 +24,9 @@ struct AppInfoTests {
         #expect(AppInfo.storeHint.contains(AppInfo.displayName))
         #expect(!AppInfo.storeHint.contains("http"))
     }
+
+    /// 2 行に分けた名前は、つなげるとホーム画面の名前と同じ。
+    @Test func titleLinesMatchTheDisplayName() {
+        #expect(AppInfo.titleLines.joined() == AppInfo.displayName)
+    }
 }

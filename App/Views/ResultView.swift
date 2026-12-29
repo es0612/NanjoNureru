@@ -1,11 +1,12 @@
+import PaintCore
 import SwiftUI
 
-/// 結果画面。AR は後ろで動いたまま（塗った部屋が見える）。
+/// 結果画面。AR は後ろで動いたまま（塗った部屋が見える）。塗れた分だけ畳に色が付く。
 struct ResultView: View {
     let area: Float
-    /// 面積を畳で言った 1 行（例: 約 3.3 畳ぶん）。
-    let tatamiText: String
     let best: Float
+    /// この回より前のベスト。初めての回は 0 で、出さない。
+    let previousBest: Float
     let isNewBest: Bool
     /// 記録一覧での今回の順位。10 位より下なら nil で、出さない。
     let rank: Int?
@@ -15,50 +16,125 @@ struct ResultView: View {
     let onAgain: () -> Void
     let onTitle: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            VStack(spacing: 8) {
-                if isNewBest {
-                    Text("新記録！")
-                        .font(.title2.bold())
-                        .foregroundStyle(.yellow)
-                }
-                Text(String(format: "%.2f m²", area))
-                    .font(.system(size: 56, weight: .heavy, design: .rounded))
-                Text(tatamiText)
-                    .font(.title3.bold())
-                Text(String(format: "ベスト %.2f m²", best))
-                    .font(.headline)
-                if let rank {
-                    Text("きろく \(rank) い")
-                        .font(.headline)
-                }
-            }
-            .monospacedDigit()
-            .foregroundStyle(.white)
-            .padding(24)
-            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 20))
-            Spacer()
-            Button(action: onShoot) {
-                Label("撮る", systemImage: "camera.fill")
-                    .font(.title3.bold())
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.pink)
-            .controlSize(.large)
-            HStack(spacing: 16) {
-                Button("タイトルへ", action: onTitle)
-                    // 明るい壁の上でも読めるよう、濃い地に白い文字にする。
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color(white: 0.2))
-                Button("もう一回", action: onAgain)
-                    .buttonStyle(.borderedProminent)
-            }
-            .controlSize(.large)
-            .font(.title3.bold())
-            .padding(.bottom, 48)
+        ViewThatFits(in: .vertical) {
+            content(matsHeight: 150)
+            content(matsHeight: 84)
+            ScrollView { content(matsHeight: 84) }
         }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.ink.opacity(0.4).ignoresSafeArea())
         .disabled(!acceptsInput)
+        .sensoryFeedback(trigger: appeared) { _, _ in isNewBest ? .success : nil }
+        .onAppear {
+            withAnimation(.spring(duration: 0.5, bounce: 0.4)) { appeared = true }
+        }
+    }
+
+    private func content(matsHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 8)
+            if isNewBest { newBestBadge }
+            card(matsHeight: matsHeight)
+            Spacer(minLength: 16)
+            buttons
+        }
+        .padding(.bottom, 16)
+        .frame(maxWidth: 520)
+    }
+
+    private var newBestBadge: some View {
+        Text("しん きろく！")
+            .font(AppFont.black(28, relativeTo: .title))
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 10)
+            .background {
+                ZStack {
+                    SplatShape(seed: 61, bodyRatio: 0.5).fill(Color(hex: AppPalette.orange)).frame(width: 92, height: 92)
+                    Capsule().fill(Color(hex: AppPalette.orange))
+                }
+            }
+            .rotationEffect(.degrees(-3))
+            .scaleEffect(appeared || reduceMotion ? 1 : 0.4)
+            .padding(.top, 16)
+            .padding(.bottom, 24)
+    }
+
+    private func card(matsHeight: CGFloat) -> some View {
+        VStack(spacing: 8) {
+            PaintedMats(fills: TatamiMats.fills(squareMeters: area))
+                .frame(height: matsHeight)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(Tatami.number(squareMeters: area))
+                    .font(AppFont.black(80, relativeTo: .largeTitle))
+                    .monospacedDigit()
+                Text("畳ぶん").font(AppFont.black(32, relativeTo: .title))
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Tatami.text(squareMeters: area))
+            Text(String(format: "%.2f m² を 60 秒で", area))
+                .font(.headline)
+            if comparison != nil || rank != nil {
+                DottedLine()
+                    .stroke(Color(hex: AppPalette.tatamiLine), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 8]))
+                    .frame(height: 3)
+                    .padding(.vertical, 8)
+                if let comparison { line(comparison.name, comparison.value) }
+                if let rank { line("きろく", "\(rank) い") }
+            }
+        }
+        .foregroundStyle(Color.ink)
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .background(Color.page, in: RoundedRectangle(cornerRadius: 28))
+        .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
+    }
+
+    /// 比べる相手。新記録なら前のベスト、そうでなければ今のベスト。
+    private var comparison: (name: String, value: String)? {
+        let value = isNewBest ? previousBest : best
+        guard value > 0 else { return nil }
+        return (isNewBest ? "まえの ベスト" : "ベスト", "\(Tatami.number(squareMeters: value)) 畳")
+    }
+
+    private func line(_ name: String, _ value: String) -> some View {
+        HStack {
+            Text(name)
+            Spacer()
+            Text(value).monospacedDigit()
+        }
+        .font(AppFont.black(17, relativeTo: .headline))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var buttons: some View {
+        VStack(spacing: 16) {
+            Button(action: onShoot) {
+                Label("部屋ごと 撮る", systemImage: "camera.fill")
+            }
+            .buttonStyle(PaintButtonStyle(size: 23))
+            HStack(spacing: 12) {
+                Button("もう一回", action: onAgain)
+                    .buttonStyle(QuietButtonStyle(look: .filled))
+                Button("タイトルへ", action: onTitle)
+                    .buttonStyle(QuietButtonStyle(look: .filled))
+            }
+        }
+    }
+}
+
+private struct DottedLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
     }
 }
