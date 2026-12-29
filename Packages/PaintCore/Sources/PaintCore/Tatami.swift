@@ -14,6 +14,11 @@ public enum Tatami {
 
     /// 画面に出す文字（小数 1 桁）。例: 「約 3.3 畳ぶん」
     public static func text(squareMeters area: Float) -> String {
-        String(format: "約 %.1f 畳ぶん", count(squareMeters: area))
+        "約 \(number(squareMeters: area)) 畳ぶん"
+    }
+
+    /// 数だけの文字（小数 1 桁）。画面で数を大きく、「畳」を小さく出すときに使う。例: 「3.3」
+    public static func number(squareMeters area: Float) -> String {
+        String(format: "%.1f", count(squareMeters: area))
     }
 }

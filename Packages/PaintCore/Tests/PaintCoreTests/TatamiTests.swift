@@ -28,4 +28,11 @@ struct TatamiTests {
         #expect(Tatami.text(squareMeters: 0) == "約 0.0 畳ぶん")
         #expect(Tatami.text(squareMeters: .nan) == "約 0.0 畳ぶん")
     }
+
+    /// 数だけの文字は、「約 3.3 畳ぶん」の数と同じ。
+    @Test func numberMatchesText() {
+        #expect(Tatami.number(squareMeters: 5.32) == "3.3")
+        #expect(Tatami.number(squareMeters: 0) == "0.0")
+        #expect(Tatami.number(squareMeters: .nan) == "0.0")
+    }
 }

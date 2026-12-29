@@ -10,21 +10,23 @@ struct SharePreviewSheet: View {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
                 .padding(.horizontal)
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
                 Button("閉じる", action: onClose)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(QuietButtonStyle(look: .outlined(.ink)))
                 ShareLink(
                     item: Image(uiImage: image),
                     preview: SharePreview(AppInfo.displayName, image: Image(uiImage: image))
                 ) {
                     Label("共有", systemImage: "square.and.arrow.up")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PaintButtonStyle(size: 20))
             }
-            .controlSize(.large)
+            .padding(.horizontal, 20)
         }
         .padding(.vertical, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.page.ignoresSafeArea())
     }
 }

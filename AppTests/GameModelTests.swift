@@ -196,4 +196,20 @@ struct GameModelTests {
         #expect(m.lastResult?.isNewBest == false)
         #expect(m.store.history.ranking.first?.area == m.store.best)
     }
+
+    /// 結果画面で「まえの ベスト」と比べられるよう、記録する前のベストを残す。
+    @Test func resultKeepsThePreviousBest() {
+        let m = playingModel()
+        m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2)
+        m.tick(dt: 60)
+        let first = m.lastResult?.area ?? 0
+        #expect(first > 0)
+        #expect(m.lastResult?.previousBest == 0)
+        m.restart()
+        m.registerHit(center: .zero, normal: [0, 1, 0], size: 0.2)
+        m.registerHit(center: [1, 0, 0], normal: [0, 1, 0], size: 0.2)
+        m.tick(dt: 60)
+        #expect(m.lastResult?.isNewBest == true)
+        #expect(m.lastResult?.previousBest == first)
+    }
 }

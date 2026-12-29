@@ -29,6 +29,8 @@ struct GameView: View {
                 overlay
             }
         }
+        // カメラの映像の上では、黒い時計が読めない。遊んでいる間は隠して、部屋だけを見せる
+        .statusBarHidden()
         .onChange(of: scenePhase) { _, phase in
             model.setAppActive(phase == .active)
         }
@@ -52,8 +54,8 @@ struct GameView: View {
         case .finished:
             ResultView(
                 area: model.lastResult?.area ?? model.area.squareMeters,
-                tatamiText: Tatami.text(squareMeters: model.lastResult?.area ?? model.area.squareMeters),
                 best: model.store.best,
+                previousBest: model.lastResult?.previousBest ?? 0,
                 isNewBest: model.lastResult?.isNewBest ?? false,
                 rank: model.lastResult?.rank,
                 acceptsInput: model.acceptsResultInput,
@@ -100,17 +102,22 @@ extension GameView {
 
     /// 画面の確認用: Simulator では AR が動かないので、起動の合図でスタートの前（debugReady）・
     /// 結果画面（debugResult）・共有のプレビュー（debugShare）まで進める。
-    /// debugZero を足すと、1 発も当てずに終わる。
+    /// 遊んでいる途中（debugPlaying）で止めることもできる。
+    /// debugZero を足すと、1 発も当てずに終わる。debugWide を足すと、3 畳あまり塗った結果にする。
     private func applyDebugArguments() {
         guard !Self.debugArgumentsApplied else { return }
         Self.debugArgumentsApplied = true
         let args = ProcessInfo.processInfo.arguments
-        guard args.contains("debugReady") || args.contains("debugResult") || args.contains("debugShare") else { return }
+        guard args.contains("debugReady") || args.contains("debugPlaying") || args.contains("debugResult") || args.contains("debugShare") else { return }
         model.surfacesChanged(planeCount: 1)
         guard !args.contains("debugReady") else { return }
         model.start()
-        for i in 0 ..< (args.contains("debugZero") ? 0 : 40) {
+        for i in 0 ..< (args.contains("debugZero") ? 0 : args.contains("debugWide") ? 184 : 40) {
             model.registerHit(center: [Float(i % 8) * 0.2, 0, Float(i / 8) * 0.2], normal: [0, 1, 0], size: 0.24)
+        }
+        guard !args.contains("debugPlaying") else {
+            model.tick(dt: 28)
+            return
         }
         model.tick(dt: 61)
         model.tick(dt: 2)
