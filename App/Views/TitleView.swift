@@ -57,6 +57,8 @@ struct TitleView: View {
         .padding(.top, 16)
         .padding(.bottom, 8)
         .frame(maxWidth: 520)
+        // 絵と高さを分け合うと、大きい文字のときに文が途中で切れる。文とボタンの高さを先に取る
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

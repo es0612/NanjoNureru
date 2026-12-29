@@ -29,6 +29,8 @@ struct GameView: View {
                 overlay
             }
         }
+        // カメラの映像の上では、黒い時計が読めない。遊んでいる間は隠して、部屋だけを見せる
+        .statusBarHidden()
         .onChange(of: scenePhase) { _, phase in
             model.setAppActive(phase == .active)
         }

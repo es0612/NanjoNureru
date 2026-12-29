@@ -81,20 +81,24 @@ struct ResultView: View {
             .accessibilityLabel(Tatami.text(squareMeters: area))
             Text(String(format: "%.2f m² を 60 秒で", area))
                 .font(.headline)
-            if comparison != nil || rank != nil {
+            if comparison != nil || shownRank != nil {
                 DottedLine()
                     .stroke(Color(hex: AppPalette.tatamiLine), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 8]))
                     .frame(height: 3)
                     .padding(.vertical, 8)
                 if let comparison { line(comparison.name, comparison.value) }
-                if let rank { line("きろく", "\(rank) い") }
+                if let shownRank { line("きろく", "\(shownRank) い") }
             }
         }
         .foregroundStyle(Color.ink)
         .padding(24)
         .frame(maxWidth: .infinity)
-        .background(Color.page, in: RoundedRectangle(cornerRadius: 28))
-        .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
+        // 影は札の形だけに付ける（全体に付けると、中の文字にも影が乗る）
+        .background {
+            RoundedRectangle(cornerRadius: 28)
+                .fill(Color.page)
+                .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
+        }
     }
 
     /// 比べる相手。新記録なら前のベスト、そうでなければ今のベスト。
@@ -103,6 +107,9 @@ struct ResultView: View {
         guard value > 0 else { return nil }
         return (isNewBest ? "まえの ベスト" : "ベスト", "\(Tatami.number(squareMeters: value)) 畳")
     }
+
+    /// 1 発も当たらなかった回は、順位を出さない（0.0 畳で「1 い」になるのを避ける）
+    private var shownRank: Int? { area > 0 ? rank : nil }
 
     private func line(_ name: String, _ value: String) -> some View {
         HStack {
@@ -120,13 +127,19 @@ struct ResultView: View {
                 Label("撮る", systemImage: "camera.fill")
             }
             .buttonStyle(PaintButtonStyle(size: 23))
-            HStack(spacing: 12) {
-                Button("もう一回", action: onAgain)
-                    .buttonStyle(QuietButtonStyle(look: .filled))
-                Button("タイトルへ", action: onTitle)
-                    .buttonStyle(QuietButtonStyle(look: .filled))
+            // 横に並べて 1 行で入らないときは、縦に積む
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { nextButtons }
+                VStack(spacing: 12) { nextButtons }
             }
+            .buttonStyle(QuietButtonStyle(look: .filled))
         }
+    }
+
+    @ViewBuilder
+    private var nextButtons: some View {
+        Button(action: onAgain) { Text("もう一回").fixedSize() }
+        Button(action: onTitle) { Text("タイトルへ").fixedSize() }
     }
 }
 

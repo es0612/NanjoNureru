@@ -47,8 +47,12 @@ struct HUDView: View {
         .padding(.leading, 10)
         .padding(.trailing, 20)
         .padding(.vertical, 8)
-        .background(Color.page, in: RoundedRectangle(cornerRadius: 28))
-        .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+        // 影は札の形だけに付ける（全体に付けると、中の文字にも影が乗る）
+        .background {
+            RoundedRectangle(cornerRadius: 28)
+                .fill(Color.page)
+                .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+        }
     }
 
     private var paintButton: some View {
@@ -56,6 +60,7 @@ struct HUDView: View {
             ZStack {
                 SplatShape(seed: 52, drops: 7, bodyRatio: 0.5)
                     .fill(Color(hex: model.isFiring ? AppPalette.pink : AppPalette.button))
+                    .shadow(color: .black.opacity(0.3), radius: 5, y: 4)
                 Image(systemName: "drop.fill")
                     .font(.system(size: 44))
                     .foregroundStyle(.white)
@@ -63,7 +68,6 @@ struct HUDView: View {
             .frame(width: 124, height: 124)
             .scaleEffect(model.isFiring ? 0.92 : 1)
             .animation(.spring(duration: 0.2), value: model.isFiring)
-            .shadow(color: .black.opacity(0.3), radius: 5, y: 4)
             .contentShape(Circle())
             .gesture(
                 DragGesture(minimumDistance: 0)

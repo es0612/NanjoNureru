@@ -50,6 +50,8 @@ struct RecordsView: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 24)
                     }
+                    // 2 つの並びは行の番号が同じなので、分けておかないと前の並びの行が残る。切り替えると上から見せる
+                    .id(tab)
                 }
             }
             .foregroundStyle(Color.ink)
