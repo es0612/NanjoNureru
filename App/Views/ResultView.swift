@@ -117,7 +117,7 @@ struct ResultView: View {
     private var buttons: some View {
         VStack(spacing: 16) {
             Button(action: onShoot) {
-                Label("部屋ごと 撮る", systemImage: "camera.fill")
+                Label("撮る", systemImage: "camera.fill")
             }
             .buttonStyle(PaintButtonStyle(size: 23))
             HStack(spacing: 12) {
