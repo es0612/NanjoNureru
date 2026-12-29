@@ -27,7 +27,7 @@ struct TitleView: View {
 
     private var controls: some View {
         VStack(spacing: 16) {
-            Text("60 秒で、部屋をどれだけ塗れる？")
+            Text("60 秒で 部屋をどれだけ塗れる？")
                 .font(AppFont.black(18, relativeTo: .headline))
                 .multilineTextAlignment(.center)
             if best > 0 {

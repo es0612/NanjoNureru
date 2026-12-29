@@ -54,10 +54,17 @@ struct ResultView: View {
             .padding(.horizontal, 32)
             .padding(.vertical, 10)
             .background {
+                // 両端にしぶきを付けて、ペンキで書いた札に見せる
                 ZStack {
-                    SplatShape(seed: 61, bodyRatio: 0.5).fill(Color(hex: AppPalette.orange)).frame(width: 92, height: 92)
-                    Capsule().fill(Color(hex: AppPalette.orange))
+                    HStack {
+                        SplatShape(seed: 61, bodyRatio: 0.5).frame(width: 96, height: 96)
+                        Spacer()
+                        SplatShape(seed: 15, bodyRatio: 0.5).frame(width: 84, height: 84)
+                    }
+                    .padding(.horizontal, -24)
+                    Capsule()
                 }
+                .foregroundStyle(Color(hex: AppPalette.orange))
             }
             .rotationEffect(.degrees(-3))
             .scaleEffect(appeared || reduceMotion ? 1 : 0.4)
