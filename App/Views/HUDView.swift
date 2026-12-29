@@ -23,7 +23,7 @@ struct HUDView: View {
                 paintButton
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.top, 16)
             .padding(.bottom, 8)
         }
         // 遊んでいる間は部屋を見せたいので、上の帯は決まった大きさまでにする
