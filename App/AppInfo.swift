@@ -9,6 +9,9 @@ enum AppInfo {
             ?? ""
     }
 
+    /// タイトル画面で 2 行に分けて大きく出すときの名前。つなげると displayName と同じ（テストで守る）。
+    static let titleLines = ["なん畳", "ぬれる？"]
+
     /// ポリシーのページ（GitHub Pages。2026-12-13 に公開）。nil にすると、タイトル画面のリンクは出ない。
     static let privacyPolicyURL: URL? = URL(string: "https://es0612.github.io/NanjoNureru/privacy-policy.html")
 
