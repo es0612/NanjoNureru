@@ -12,7 +12,7 @@ h1 { position: absolute; top: 112px; width: 100%; text-align: center; font-size:
 .phone { position: absolute; left: 172px; top: 700px; width: 862px; padding: 20px; background: #14201a; border-radius: 128px; box-shadow: 0 30px 70px rgba(31,51,39,.4) }
 .phone > div { position: relative; width: 822px; height: 1787px; border-radius: 108px; overflow: hidden; background: #222 }
 .phone img, .phone canvas { width: 100%; height: 100%; display: block; object-fit: cover }
-.island { position: absolute; left: 50%; top: 22px; width: 232px; height: 66px; margin-left: -116px; background: #000; border-radius: 40px }
+.island { position: absolute; left: 50%; top: 27px; width: 260px; height: 78px; margin-left: -130px; background: #000; border-radius: 40px }
 .pop { position: absolute; background-repeat: no-repeat; box-shadow: 0 26px 60px rgba(31,51,39,.45) }
 .photo { position: absolute; left: 215px; top: 980px; width: 776px; height: 1240px; border: 26px solid #fff; border-bottom-width: 26px; transform: rotate(5deg); box-shadow: 0 30px 70px rgba(31,51,39,.5); background-size: cover; background-position: bottom }
 </style>
@@ -80,7 +80,7 @@ document.fonts.load('50px Maru', '仮').then(async () => {
     p.innerHTML = `<h1>${h}</h1><div class="sub">${sub}</div><div class="phone"><div><img src="${src[i]}"><div class="island"></div></div></div>`
     if (i == 2 && cfg.card) { // 結果の札だけを大きくして、端末の外へはみ出させる。card は画面の中の割合 [左, 上, 右, 下]
       const [l, t, r, b] = cfg.card, w = 1000, full = w / (r - l), fh = full * 2622 / 1206, d = document.createElement('div')
-      d.className = 'pop'; d.style.cssText = `left:103px;top:${700 + 20 + 1787 * t}px;width:${w}px;height:${fh * (b - t)}px;border-radius:${full * 28 / 402}px;background-image:url(${src[2]});background-size:${full}px ${fh}px;background-position:${-full * l}px ${-fh * t}px`
+      d.className = 'pop'; d.style.cssText = `left:103px;top:${700 + 20 + 1787 * t}px;width:${w}px;height:${fh * (b - t)}px;border-radius:${full * 35 / 402}px;background-image:url(${src[2]});background-size:${full}px ${fh}px;background-position:${-full * l}px ${-fh * t}px`
       p.append(d)
     }
     if (i == 3) { const d = document.createElement('div'); d.className = 'photo'; d.style.backgroundImage = `url(${cfg.shots[4] || src[3]})`; p.append(d) }
