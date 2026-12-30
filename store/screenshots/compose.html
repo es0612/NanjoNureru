@@ -1,0 +1,93 @@
+<!doctype html><meta charset="utf-8">
+<!-- ストア画像 4 枚（1206x2622）。4 枚が横に並ぶと、左から右へペンキで埋まっていく 1 つの畳の部屋になる。
+     作り方: node store/screenshots/compose.mjs（使い方はそのファイルの先頭） -->
+<style>
+@font-face { font-family: Maru; src: url(FONT_URL) }
+* { margin: 0; box-sizing: border-box }
+body { width: 4824px; height: 2622px; position: relative; overflow: hidden; background: #FFF1CC; font-family: Maru; color: #1F3327 }
+#floor { position: absolute; inset: 0 }
+.panel { position: absolute; top: 0; width: 1206px; height: 2622px }
+h1 { position: absolute; top: 112px; width: 100%; text-align: center; font-size: 134px; line-height: 1.2; font-weight: 400; letter-spacing: -2px }
+.sub { position: absolute; top: 492px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 47px; background: #1F3327; color: #FFF1CC; border-radius: 50px; padding: 12px 40px 16px }
+.phone { position: absolute; left: 172px; top: 700px; width: 862px; padding: 20px; background: #14201a; border-radius: 128px; box-shadow: 0 30px 70px rgba(31,51,39,.4) }
+.phone > div { position: relative; width: 822px; height: 1787px; border-radius: 108px; overflow: hidden; background: #222 }
+.phone img, .phone canvas { width: 100%; height: 100%; display: block; object-fit: cover }
+.island { position: absolute; left: 50%; top: 22px; width: 232px; height: 66px; margin-left: -116px; background: #000; border-radius: 40px }
+.pop { position: absolute; background-repeat: no-repeat; box-shadow: 0 26px 60px rgba(31,51,39,.45) }
+.photo { position: absolute; left: 215px; top: 980px; width: 776px; height: 1240px; border: 26px solid #fff; border-bottom-width: 26px; transform: rotate(5deg); box-shadow: 0 30px 70px rgba(31,51,39,.5); background-size: cover; background-position: bottom }
+</style>
+<body><canvas id="floor" width="4824" height="2622"></canvas>
+<script>
+const C = { tatami: '#D3D78C', line: '#BCC274', edge: '#3F6B4A', pink: '#FF3F8F', cyan: '#2FC7DD', lime: '#8FD42A', orange: '#FFAB1F' }
+const paints = [C.pink, C.cyan, C.orange, C.lime]
+const cfg = window.CONFIG
+// アプリの SplatShape と同じ形
+function splat(g, cx, cy, r, seed, color, drops = 0) {
+  let s = seed * 7919 + 3
+  const n = () => (s = (s * 16807) % 2147483647) / 2147483647
+  g.fillStyle = color; g.beginPath()
+  const c = (x, y, q) => { g.moveTo(x + q, y); g.arc(x, y, q, 0, 7) }
+  c(cx, cy, r * .8)
+  for (let i = 0; i < 9; i++) { const a = (i + (n() - .5) * .55) / 9 * 2 * Math.PI, z = r * (.2 + n() * .17), d = r * (.7 + n() * .24); c(cx + Math.cos(a) * d, cy + Math.sin(a) * d, z) }
+  for (let i = 0; i < drops; i++) { const a = n() * 2 * Math.PI, d = r * (1.24 + n() * .4), z = r * (.04 + n() * .08); c(cx + Math.cos(a) * d, cy + Math.sin(a) * d, z) }
+  g.fill()
+}
+function mat(g, x, y, w, h) {
+  g.fillStyle = C.tatami; g.fillRect(x, y, w, h)
+  g.strokeStyle = C.line; g.lineWidth = 3
+  for (let i = 20; i < w; i += 20) { g.beginPath(); g.moveTo(x + i, y); g.lineTo(x + i, y + h); g.stroke() }
+  g.fillStyle = C.edge; g.fillRect(x, y, w, 34); g.fillRect(x, y + h - 34, w, 34)
+}
+const top0 = 640
+{
+  const g = document.getElementById('floor').getContext('2d')
+  for (let r = 0; r < 5; r++) for (let i = -1; i < 6; i++) mat(g, i * 964 + (r % 2) * 482, top0 + r * 482 + 8 * r, 956, 482)
+  // ペンキ: 右へ行くほど、多く・大きくなる。文字の所（上の帯）には落とさない
+  let s = 20261230; const n = () => (s = (s * 16807) % 2147483647) / 2147483647
+  const blobs = []
+  for (let i = 0; i < 330; i++) { const x = n() * 5000 - 60, y = top0 + 60 + n() * 1960, k = x / 4824; if (n() < k * k * 1.15 + .035) blobs.push([x, y, 90 + n() * 100 + k * 110, i]) }
+  blobs.forEach(([x, y, r, i]) => splat(g, x, Math.max(y, top0 + r * 1.1 - 40), r, i + 1, paints[Math.floor(n() * 4)], 5))
+  // 画像の境目をまたぐ大きなしぶき（横に並んだときに 1 つにつながる）
+  splat(g, 1206, 1010, 175, 61, C.pink, 7)
+  splat(g, 1190, 2150, 140, 15, C.cyan, 6)
+  splat(g, 2412, 830, 190, 52, C.orange, 7)
+  splat(g, 2425, 1780, 210, 9, C.pink, 7)
+  splat(g, 3618, 900, 200, 33, C.lime, 7)
+  splat(g, 3610, 1650, 190, 71, C.orange, 6)
+  splat(g, 3625, 2370, 210, 5, C.cyan, 6)
+}
+// 撮った画面が無いときの仮の絵（部屋とペンキ。表に出さない）
+function fake(kind) {
+  const c = document.createElement('canvas'); c.width = 1206; c.height = 2622; const g = c.getContext('2d')
+  g.fillStyle = '#d9d3c7'; g.fillRect(0, 0, 1206, 2622)
+  const floorTop = kind == 'wall' ? 1950 : 1050
+  g.fillStyle = '#a98f6d'; g.fillRect(0, floorTop, 1206, 2622); g.fillStyle = '#f3efe6'; g.fillRect(0, floorTop - 46, 1206, 46)
+  for (let i = 0; i < 60; i++) { const y = kind == 'wall' ? 500 + (i * 397 % 1350) : 1150 + (i * 397 % 1300); splat(g, i * 271 % 1206, y, 90 + i * 37 % 70, i + 3, paints[i * 7 % 4], 4) }
+  g.fillStyle = 'rgba(31,51,39,.75)'; g.fillRect(0, 1240, 1206, 110); g.fillStyle = '#fff'; g.font = '56px Maru'; g.textAlign = 'center'; g.fillText('仮の絵（ここに撮った画面）', 603, 1315)
+  if (kind == 'share') { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 2255, 1206, 367); g.fillStyle = '#fff'; g.font = '110px Maru'; g.fillText('5.52 m² 塗った', 603, 2400); g.font = '58px Maru'; g.fillText('約 3.4 畳ぶん', 603, 2490) }
+  return c.toDataURL('image/jpeg', .9)
+}
+const text = [
+  ['60秒で、<br>部屋をぬりまくれ', '長押しで、ねらった所にペンキが飛ぶ'],
+  ['床も、<br>壁も', '歩いて、ぬっていない所をさがそう'],
+  ['きょうは<br>なん畳ぬれた？', 'ぬれた広さが、畳の数で出る'],
+  ['1枚にして、<br>送れる', '広さの入った写真を、その場で作れる'],
+]
+document.fonts.load('50px Maru', '仮').then(async () => {
+  const src = ['floor', 'wall', 'share', 'share'].map((k, i) => cfg.shots[i] || fake(k))
+  text.forEach(([h, sub], i) => {
+    const p = document.createElement('div'); p.className = 'panel'; p.style.left = i * 1206 + 'px'
+    p.innerHTML = `<h1>${h}</h1><div class="sub">${sub}</div><div class="phone"><div><img src="${src[i]}"><div class="island"></div></div></div>`
+    if (i == 2 && cfg.card) { // 結果の札だけを大きくして、端末の外へはみ出させる。card は画面の中の割合 [左, 上, 右, 下]
+      const [l, t, r, b] = cfg.card, w = 1000, full = w / (r - l), fh = full * 2622 / 1206, d = document.createElement('div')
+      d.className = 'pop'; d.style.cssText = `left:103px;top:${700 + 20 + 1787 * t}px;width:${w}px;height:${fh * (b - t)}px;border-radius:${full * 28 / 402}px;background-image:url(${src[2]});background-size:${full}px ${fh}px;background-position:${-full * l}px ${-fh * t}px`
+      p.append(d)
+    }
+    if (i == 3) { const d = document.createElement('div'); d.className = 'photo'; d.style.backgroundImage = `url(${cfg.shots[4] || src[3]})`; p.append(d) }
+    document.body.append(p)
+  })
+  await Promise.all([...document.images].map(i => i.decode()))
+  await document.fonts.ready
+  window.READY = true
+})
+</script>
