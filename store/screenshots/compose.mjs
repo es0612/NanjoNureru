@@ -2,11 +2,12 @@
 //   node store/screenshots/compose.mjs <フォント.ttf> <出力先> [床をぬる画面] [壁をぬる画面] [結果の画面] [撮るの後の画面] [共有の画像]
 // 画面は iPhone のスクリーンショット（1206x2622）。家の中が写るので、画面も出力も git に入れない。省いた所は仮の絵になる。
 // フォントは M PLUS Rounded 1c Black（store/font/README.md）。結果の札の位置は CARD（画面の中の割合: 左,上,右,下）で合わせる。
+// Mac では PLAYWRIGHT=<playwright-core のフォルダ> CHROME=<Chrome の実行ファイル> を渡せば、追加のブラウザは要らない。
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-const { chromium } = createRequire(import.meta.url)('playwright')
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright')
 const [font, out, ...shots] = process.argv.slice(2)
 if (!font || !out) { console.error('使い方: node compose.mjs <フォント.ttf> <出力先> [画面 5 枚まで]'); process.exit(1) }
 const data = (path, type) => `data:${type};base64,${readFileSync(path).toString('base64')}`
@@ -18,7 +19,7 @@ const config = {
 const html = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'compose.html'), 'utf8')
   .replace('FONT_URL', data(font, 'font/ttf')).replace('<script>', () => `<script>window.CONFIG=${JSON.stringify(config)}</script><script>`)
 mkdirSync(out, { recursive: true })
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {})
 const page = await browser.newPage({ viewport: { width: 4824, height: 2622 } })
 page.on('pageerror', e => { console.error(e); process.exit(1) })
 await page.setContent(html)
